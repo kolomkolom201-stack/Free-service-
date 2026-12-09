@@ -1,0 +1,57 @@
+
+{
+  "rules": {
+    "ZEROX": {
+      ".read": true,
+      "branding": {
+        ".read": true,
+        ".write": "auth != null && auth.uid === 'WNvZLQxR4me8ojR59gmYIVI6IkT2'"
+      },
+      "moreMenu": {
+        ".read": true,
+        ".write": "auth != null && auth.uid === 'WNvZLQxR4me8ojR59gmYIVI6IkT2'"
+      },
+      "video": {
+        ".read": true,
+        ".write": "auth != null && auth.uid === 'WNvZLQxR4me8ojR59gmYIVI6IkT2'"
+      },
+      "videoCollection": {
+        ".read": true,
+        ".write": "auth != null && auth.uid === 'WNvZLQxR4me8ojR59gmYIVI6IkT2'"
+      },
+      "maintenance": {
+        ".read": true,
+        ".write": "auth != null && auth.uid === 'WNvZLQxR4me8ojR59gmYIVI6IkT2'"
+      },
+      "update": {
+        ".read": true,
+        ".write": "auth != null && auth.uid === 'WNvZLQxR4me8ojR59gmYIVI6IkT2'"
+      },
+      "switches": {
+        ".read": true,
+        ".write": "auth != null && auth.uid === 'WNvZLQxR4me8ojR59gmYIVI6IkT2'"
+      },
+      "bypass": {
+        ".read": true,
+        ".write": "auth != null && auth.uid === 'WNvZLQxR4me8ojR59gmYIVI6IkT2'"
+      },
+      "keys": {
+        ".read": true,
+        "$keyId": {
+          ".write": "auth != null && auth.uid === 'WNvZLQxR4me8ojR59gmYIVI6IkT2'",
+          "device_id": {
+            ".write": "newData.isString() && (data.val() === '' || !data.exists() || data.val() === newData.val() || (auth != null && auth.uid === 'WNvZLQxR4me8ojR59gmYIVI6IkT2'))"
+          }
+        }
+      },
+      "devices": {
+        ".read": true,
+        ".write": true
+      },
+      "logs": {
+        ".read": true,
+        ".write": true
+      }
+    }
+  }
+}
