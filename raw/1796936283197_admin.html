@@ -1,0 +1,2704 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ZEROX — VIP Firebase Admin Panel</title>
+  <style>
+    :root {
+      --bg-main: #060505;
+      --bg-card: rgba(18, 12, 10, 0.92);
+      --bg-box: rgba(29, 19, 16, 0.9);
+      --gold: #f5b935;
+      --gold-soft: #e3a738;
+      --red: #e52e2e;
+      --green: #2ee584;
+      --text: #f7f3f0;
+      --muted: #a89892;
+      --border: rgba(245, 185, 53, 0.28);
+      --ease-vip: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', Roboto, Arial, sans-serif;
+    }
+
+    body {
+      background:
+        radial-gradient(circle at 12% 8%, rgba(245, 185, 53, 0.12), transparent 36%),
+        radial-gradient(circle at 88% 18%, rgba(229, 46, 46, 0.11), transparent 38%),
+        var(--bg-main);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ================= FIREBASE AUTH LOGIN SCREEN ================= */
+    #authScreen {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      animation: fadeScaleIn 0.45s var(--ease-vip);
+    }
+
+    .auth-card {
+      width: 100%;
+      max-width: 410px;
+      background: linear-gradient(160deg, rgba(26, 17, 14, 0.96), rgba(11, 8, 7, 0.98));
+      border: 1.5px solid rgba(245, 185, 53, 0.55);
+      border-radius: 20px;
+      padding: 24px 20px;
+      box-shadow: 0 22px 60px rgba(0, 0, 0, 0.72), 0 0 32px rgba(245, 185, 53, 0.12);
+    }
+
+    .auth-header {
+      text-align: center;
+      margin-bottom: 18px;
+    }
+
+    .auth-badge {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 1.4px;
+      color: var(--gold);
+      background: rgba(245, 185, 53, 0.12);
+      border: 1px solid rgba(245, 185, 53, 0.35);
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+    }
+
+    .auth-title {
+      font-size: 20px;
+      font-weight: 900;
+      color: #fff;
+      letter-spacing: 0.6px;
+    }
+
+    .auth-sub {
+      font-size: 11.5px;
+      color: var(--muted);
+      margin-top: 4px;
+      line-height: 1.45;
+    }
+
+    .auth-error {
+      background: rgba(229, 46, 46, 0.15);
+      border: 1px solid rgba(229, 46, 46, 0.55);
+      color: #ff827a;
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 9px 12px;
+      border-radius: 10px;
+      margin-bottom: 12px;
+      display: none;
+    }
+
+    /* ================= MAIN PANEL ================= */
+    #mainAdminShell {
+      display: none;
+      padding: 14px;
+    }
+
+    .wrap {
+      max-width: 1180px;
+      margin: 0 auto;
+    }
+
+    .topbar {
+      background: var(--bg-card);
+      backdrop-filter: blur(12px);
+      border: 1.6px solid rgba(245, 185, 53, 0.55);
+      border-radius: 16px;
+      padding: 12px 15px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    }
+
+    .top-left {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+    }
+
+    .drawer-trigger {
+      width: 42px;
+      height: 42px;
+      border-radius: 11px;
+      border: 1.5px solid rgba(245, 185, 53, 0.45);
+      background: var(--bg-box);
+      color: var(--gold);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      cursor: pointer;
+      transition: transform 0.22s var(--ease-vip), background 0.22s, border-color 0.22s;
+    }
+
+    .drawer-trigger:hover {
+      transform: scale(1.05);
+      border-color: var(--gold);
+      background: rgba(245, 185, 53, 0.14);
+    }
+
+    .drawer-trigger span {
+      width: 18px;
+      height: 2px;
+      border-radius: 2px;
+      background: var(--gold);
+      display: block;
+    }
+
+    .brand-box {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+    }
+
+    .logo-preview {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 2px solid var(--gold-soft);
+      background: #17100f;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      font-weight: 900;
+      color: var(--gold);
+      font-size: 13px;
+      flex-shrink: 0;
+    }
+
+    .logo-preview img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: none;
+    }
+
+    .topbar h1 {
+      font-size: 16px;
+      color: var(--gold);
+      letter-spacing: 0.8px;
+    }
+
+    .topbar p {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .top-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .db-pill {
+      background: rgba(46, 229, 132, 0.12);
+      border: 1px solid rgba(46, 229, 132, 0.45);
+      color: var(--green);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .admin-email-chip {
+      background: rgba(245, 185, 53, 0.1);
+      border: 1px solid rgba(245, 185, 53, 0.3);
+      color: #f4e6c1;
+      padding: 6px 11px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    /* Category Bar */
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .tab-btn {
+      background: var(--bg-card);
+      border: 1.4px solid var(--border);
+      color: var(--text);
+      padding: 10px 8px;
+      border-radius: 11px;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.22s var(--ease-vip), background 0.22s, color 0.22s, border-color 0.22s;
+    }
+
+    .tab-btn:hover {
+      transform: translateY(-2px);
+      border-color: var(--gold);
+    }
+
+    .tab-btn.active {
+      background: linear-gradient(135deg, #f7c548, #ed7d24);
+      color: #140804;
+      border-color: #ffe89e;
+      box-shadow: 0 6px 20px rgba(245, 185, 53, 0.28);
+    }
+
+    /* Slide Drawer */
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.68);
+      backdrop-filter: blur(4px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.28s var(--ease-vip);
+      z-index: 120;
+    }
+
+    .drawer-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .side-drawer {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 285px;
+      max-width: 84vw;
+      height: 100vh;
+      background: linear-gradient(180deg, #160f0d, #0b0807);
+      border-right: 1.6px solid rgba(245, 185, 53, 0.5);
+      padding: 18px 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      transform: translateX(-104%);
+      transition: transform 0.34s var(--ease-vip);
+      z-index: 130;
+      box-shadow: 16px 0 44px rgba(0, 0, 0, 0.72);
+    }
+
+    .side-drawer.open {
+      transform: translateX(0);
+    }
+
+    .drawer-head {
+      padding-bottom: 12px;
+      border-bottom: 1px solid rgba(245, 185, 53, 0.22);
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .drawer-head-title {
+      font-size: 13px;
+      font-weight: 900;
+      color: var(--gold);
+      letter-spacing: 1px;
+    }
+
+    .drawer-nav {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      overflow-y: auto;
+    }
+
+    .drawer-item-btn {
+      width: 100%;
+      text-align: left;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(245, 185, 53, 0.18);
+      color: var(--text);
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.2s var(--ease-vip), background 0.2s, border-color 0.2s;
+    }
+
+    .drawer-item-btn:hover {
+      transform: translateX(4px);
+      border-color: rgba(245, 185, 53, 0.55);
+      background: rgba(245, 185, 53, 0.09);
+    }
+
+    .drawer-item-btn.active {
+      background: linear-gradient(90deg, rgba(245, 185, 53, 0.24), rgba(237, 125, 36, 0.16));
+      border-color: var(--gold);
+      color: var(--gold);
+    }
+
+    .drawer-footer {
+      padding-top: 12px;
+      border-top: 1px solid rgba(245, 185, 53, 0.22);
+    }
+
+    .btn-logout {
+      width: 100%;
+      height: 40px;
+      border-radius: 10px;
+      border: 1.4px solid rgba(229, 46, 46, 0.65);
+      background: rgba(229, 46, 46, 0.16);
+      color: #ff827a;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.6px;
+      cursor: pointer;
+      transition: transform 0.2s var(--ease-vip), background 0.2s;
+    }
+
+    .btn-logout:hover {
+      transform: translateY(-1px);
+      background: rgba(229, 46, 46, 0.28);
+    }
+
+    /* Sections & Animations */
+    .panel-section {
+      display: none;
+    }
+
+    .panel-section.active {
+      display: block;
+      animation: sectionReveal 0.34s var(--ease-vip);
+    }
+
+    @keyframes sectionReveal {
+      from {
+        opacity: 0;
+        transform: translateY(10px) scale(0.99);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    @keyframes fadeScaleIn {
+      from {
+        opacity: 0;
+        transform: scale(0.96);
+      }
+      to {
+        opacity: 1;
+        transform: scale(1);
+      }
+    }
+
+    /* Dashboard Stats */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+
+    .stat-card {
+      background: linear-gradient(155deg, rgba(28, 19, 15, 0.94), rgba(14, 10, 9, 0.96));
+      border: 1.5px solid rgba(245, 185, 53, 0.38);
+      border-radius: 16px;
+      padding: 18px 16px;
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.25s var(--ease-vip), border-color 0.25s, box-shadow 0.25s;
+    }
+
+    .stat-card:hover {
+      transform: translateY(-4px);
+      border-color: var(--gold);
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.5), 0 0 22px rgba(245, 185, 53, 0.14);
+    }
+
+    .stat-label {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--muted);
+    }
+
+    .stat-value {
+      font-size: 32px;
+      font-weight: 900;
+      color: var(--gold);
+      margin: 6px 0 4px;
+      line-height: 1.1;
+    }
+
+    .stat-sub {
+      font-size: 11.5px;
+      color: #d6c8c2;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 14px;
+    }
+
+    .card {
+      background: var(--bg-card);
+      backdrop-filter: blur(10px);
+      border: 1.5px solid var(--border);
+      border-radius: 16px;
+      padding: 15px;
+      margin-bottom: 14px;
+      transition: border-color 0.24s var(--ease-vip), transform 0.24s var(--ease-vip);
+    }
+
+    .card:hover {
+      border-color: rgba(245, 185, 53, 0.52);
+    }
+
+    .card-title {
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--gold-soft);
+      text-transform: uppercase;
+      letter-spacing: 0.7px;
+      margin-bottom: 10px;
+      padding-bottom: 7px;
+      border-bottom: 1px solid rgba(245, 185, 53, 0.2);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .guide-text {
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 10px;
+      line-height: 1.45;
+    }
+
+    .field {
+      margin-bottom: 10px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 4px;
+      font-weight: 600;
+    }
+
+    .input, .select, .textarea {
+      width: 100%;
+      background: var(--bg-box);
+      border: 1.4px solid rgba(245, 185, 53, 0.32);
+      border-radius: 9px;
+      padding: 0 11px;
+      color: #fff;
+      font-size: 12px;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .input, .select {
+      height: 39px;
+    }
+
+    .textarea {
+      min-height: 76px;
+      padding: 9px 11px;
+      resize: vertical;
+    }
+
+    .input:focus, .select:focus, .textarea:focus {
+      border-color: var(--gold);
+      box-shadow: 0 0 0 3px rgba(245, 185, 53, 0.14);
+    }
+
+    /* Color Mixer Styling */
+    .mixer-box {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1.3px solid rgba(245, 185, 53, 0.28);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+
+    .color-pair-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .color-chip-card {
+      background: var(--bg-box);
+      border: 1px solid rgba(245, 185, 53, 0.25);
+      border-radius: 10px;
+      padding: 8px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .color-chip-card input[type="color"] {
+      width: 34px;
+      height: 28px;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    .mix-slider {
+      width: 100%;
+      accent-color: var(--gold);
+      cursor: pointer;
+      margin: 6px 0 8px;
+    }
+
+    .mixed-preview-bar {
+      height: 38px;
+      border-radius: 10px;
+      border: 1.5px solid rgba(255, 255, 255, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 12px;
+      font-size: 12px;
+      font-weight: 900;
+      color: #fff;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+    }
+
+    .mode-switcher {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .mode-pill-btn {
+      background: var(--bg-box);
+      border: 1.4px solid rgba(245, 185, 53, 0.3);
+      color: var(--muted);
+      border-radius: 10px;
+      padding: 9px 8px;
+      font-size: 11.5px;
+      font-weight: 800;
+      cursor: pointer;
+      text-align: center;
+      transition: transform 0.2s var(--ease-vip), background 0.2s, border-color 0.2s, color 0.2s;
+    }
+
+    .mode-pill-btn:hover {
+      transform: translateY(-1px);
+    }
+
+    .mode-pill-btn.active {
+      background: rgba(245, 185, 53, 0.16);
+      border-color: var(--gold);
+      color: var(--gold);
+      box-shadow: 0 4px 14px rgba(245, 185, 53, 0.14);
+    }
+
+    .row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .row-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .row-4 {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+
+    .btn-primary {
+      width: 100%;
+      height: 41px;
+      border: none;
+      border-radius: 10px;
+      background: linear-gradient(90deg, #f5be38 0%, #ed7d24 58%, #df352b 100%);
+      color: #140704;
+      font-size: 12.5px;
+      font-weight: 900;
+      letter-spacing: 0.7px;
+      cursor: pointer;
+      margin-top: 4px;
+      transition: transform 0.2s var(--ease-vip), box-shadow 0.2s, filter 0.2s;
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 22px rgba(237, 125, 36, 0.35);
+      filter: brightness(1.05);
+    }
+
+    .btn-primary:active {
+      transform: scale(0.985);
+    }
+
+    .btn-secondary {
+      background: #1f1614;
+      color: #fff;
+      border: 1px solid rgba(245, 185, 53, 0.45);
+      border-radius: 8px;
+      padding: 6px 11px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.18s var(--ease-vip), background 0.18s;
+    }
+
+    .btn-secondary:hover {
+      transform: translateY(-1px);
+      background: #2b1e1b;
+    }
+
+    .btn-toggle-on {
+      background: rgba(46, 229, 132, 0.15);
+      color: var(--green);
+      border: 1px solid rgba(46, 229, 132, 0.55);
+      border-radius: 8px;
+      padding: 6px 11px;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 0.18s var(--ease-vip), background 0.18s;
+    }
+
+    .btn-toggle-on:hover {
+      transform: translateY(-1px);
+      background: rgba(46, 229, 132, 0.24);
+    }
+
+    .btn-toggle-off {
+      background: rgba(245, 185, 53, 0.14);
+      color: var(--gold);
+      border: 1px solid rgba(245, 185, 53, 0.5);
+      border-radius: 8px;
+      padding: 6px 11px;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 0.18s var(--ease-vip), background 0.18s;
+    }
+
+    .btn-toggle-off:hover {
+      transform: translateY(-1px);
+      background: rgba(245, 185, 53, 0.24);
+    }
+
+    .btn-danger {
+      background: rgba(229, 46, 46, 0.16);
+      color: #ff6c63;
+      border: 1px solid rgba(229, 46, 46, 0.55);
+      border-radius: 8px;
+      padding: 6px 11px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.18s var(--ease-vip), background 0.18s;
+    }
+
+    .btn-danger:hover {
+      transform: translateY(-1px);
+      background: rgba(229, 46, 46, 0.26);
+    }
+
+    .item-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .item-box {
+      background: var(--bg-box);
+      border: 1.3px solid rgba(245, 185, 53, 0.26);
+      border-radius: 11px;
+      padding: 11px;
+      transition: transform 0.2s var(--ease-vip), border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .item-box:hover {
+      transform: translateX(2px);
+      border-color: rgba(245, 185, 53, 0.5);
+    }
+
+    .item-box.active-collection {
+      border-color: var(--green);
+      box-shadow: 0 0 18px rgba(46, 229, 132, 0.12);
+    }
+
+    .item-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 5px;
+      flex-wrap: wrap;
+    }
+
+    .item-title {
+      font-size: 12.5px;
+      font-weight: 800;
+      color: var(--gold);
+      word-break: break-all;
+    }
+
+    .badge-group {
+      display: flex;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+
+    .item-meta {
+      font-size: 11px;
+      color: var(--muted);
+      line-height: 1.45;
+      word-break: break-all;
+    }
+
+    .item-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .badge-ok {
+      background: rgba(46, 229, 132, 0.14);
+      border: 1px solid var(--green);
+      color: var(--green);
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 6px;
+    }
+
+    .badge-cat {
+      background: rgba(245, 185, 53, 0.14);
+      border: 1px solid rgba(245, 185, 53, 0.5);
+      color: var(--gold);
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 6px;
+    }
+
+    .badge-slot {
+      background: rgba(199, 125, 255, 0.16);
+      border: 1px solid rgba(199, 125, 255, 0.6);
+      color: #e8c5ff;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 6px;
+    }
+
+    .badge-warn {
+      background: rgba(229, 46, 46, 0.16);
+      border: 1px solid var(--red);
+      color: #ff736a;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 6px;
+    }
+
+    .check-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .check-card {
+      background: var(--bg-box);
+      border: 1px solid rgba(245, 185, 53, 0.3);
+      border-radius: 9px;
+      padding: 8px 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .popup-preview {
+      background: #120b09;
+      border: 2px solid var(--gold-soft);
+      border-radius: 14px;
+      padding: 16px;
+      text-align: center;
+    }
+
+    .popup-preview-sub {
+      font-size: 10px;
+      font-weight: 800;
+      color: var(--gold);
+      letter-spacing: 1.4px;
+      text-transform: uppercase;
+    }
+
+    .popup-preview-title {
+      font-size: 15px;
+      font-weight: 900;
+      color: #fff;
+      margin: 5px 0 10px;
+    }
+
+    .popup-preview-reason {
+      background: #1c120e;
+      border: 1px solid rgba(245, 185, 53, 0.35);
+      border-radius: 10px;
+      padding: 10px;
+      font-size: 12px;
+      color: #eae2de;
+      margin-bottom: 12px;
+      line-height: 1.45;
+    }
+
+    .popup-preview-btn {
+      display: inline-block;
+      background: linear-gradient(90deg, #f3ba36, #ed7d24);
+      color: #140704;
+      font-size: 12px;
+      font-weight: 900;
+      padding: 9px 18px;
+      border-radius: 9px;
+      text-decoration: none;
+    }
+
+    /* ================= CONFIRMATION POPUP MODAL ================= */
+    .confirm-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.74);
+      backdrop-filter: blur(5px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 200;
+    }
+
+    .confirm-backdrop.open {
+      display: flex;
+      animation: fadeScaleIn 0.22s var(--ease-vip);
+    }
+
+    .confirm-modal {
+      width: 100%;
+      max-width: 390px;
+      background: linear-gradient(160deg, #1d1310, #0e0a09);
+      border: 1.8px solid rgba(245, 185, 53, 0.65);
+      border-radius: 18px;
+      padding: 20px 18px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.8), 0 0 28px rgba(245, 185, 53, 0.16);
+      text-align: center;
+    }
+
+    .confirm-tag {
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 1.3px;
+      color: var(--gold);
+      text-transform: uppercase;
+      margin-bottom: 5px;
+    }
+
+    .confirm-title {
+      font-size: 16px;
+      font-weight: 900;
+      color: #fff;
+      margin-bottom: 8px;
+    }
+
+    .confirm-desc {
+      font-size: 12px;
+      color: #d6c8c2;
+      line-height: 1.5;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(245, 185, 53, 0.22);
+      border-radius: 11px;
+      padding: 11px;
+      margin-bottom: 16px;
+    }
+
+    .confirm-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .btn-cancel-modal {
+      height: 40px;
+      border-radius: 10px;
+      border: 1.3px solid rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.05);
+      color: #eee4df;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.2s var(--ease-vip);
+    }
+
+    .btn-cancel-modal:hover {
+      background: rgba(255, 255, 255, 0.1);
+      transform: translateY(-1px);
+    }
+
+    .btn-confirm-modal {
+      height: 40px;
+      border-radius: 10px;
+      border: none;
+      background: linear-gradient(90deg, #f5be38, #ed7d24);
+      color: #140704;
+      font-size: 12px;
+      font-weight: 900;
+      cursor: pointer;
+      transition: transform 0.2s var(--ease-vip), box-shadow 0.2s;
+    }
+
+    .btn-confirm-modal:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 8px 20px rgba(245, 185, 53, 0.32);
+    }
+
+    /* Toast */
+    .toast-bar {
+      position: fixed;
+      bottom: 16px;
+      right: 16px;
+      background: #1b1109;
+      border: 1.5px solid var(--gold-soft);
+      color: #fff;
+      padding: 10px 15px;
+      border-radius: 11px;
+      font-size: 12px;
+      font-weight: 700;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(12px);
+      transition: opacity 0.24s var(--ease-vip), transform 0.24s var(--ease-vip);
+      z-index: 250;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.6);
+    }
+
+    .toast-bar.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    @media (max-width: 1020px) {
+      .tabs {
+        grid-template-columns: repeat(4, 1fr);
+      }
+    }
+
+    @media (max-width: 720px) {
+      .stats-grid {
+        grid-template-columns: 1fr;
+      }
+      .tabs {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .row-4 {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .color-pair-row {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ================= FIREBASE EMAIL & PASSWORD LOGIN SCREEN ================= -->
+  <div id="authScreen">
+    <div class="auth-card">
+      <div class="auth-header">
+        <div class="auth-badge">FIREBASE AUTHENTICATION</div>
+        <div class="auth-title">ZEROX ADMIN LOGIN</div>
+        <div class="auth-sub">Sign in with your registered Firebase Admin email and password to manage your panel.</div>
+      </div>
+
+      <div id="authErrorBox" class="auth-error"></div>
+
+      <div class="field">
+        <label for="authEmailInput">Admin Email</label>
+        <input id="authEmailInput" class="input" type="email" placeholder="admin@zeroxpanel.com" autocomplete="email" />
+      </div>
+
+      <div class="field">
+        <label for="authPasswordInput">Password</label>
+        <input id="authPasswordInput" class="input" type="password" placeholder="Enter your password" autocomplete="current-password" />
+      </div>
+
+      <button id="authLoginBtn" class="btn-primary" onclick="loginWithEmailPassword()">SIGN IN TO ADMIN PANEL</button>
+    </div>
+  </div>
+
+  <!-- ================= MAIN ADMIN PANEL ================= -->
+  <div id="mainAdminShell">
+    <!-- Slide Drawer Backdrop & Drawer -->
+    <div id="drawerBackdrop" class="drawer-backdrop" onclick="closeDrawer()"></div>
+    <aside id="sideDrawer" class="side-drawer" aria-label="Navigation Drawer">
+      <div>
+        <div class="drawer-head">
+          <span class="drawer-head-title">CATEGORIES</span>
+          <button type="button" class="btn-secondary" onclick="closeDrawer()">Close</button>
+        </div>
+        <div class="drawer-nav">
+          <button class="drawer-item-btn active" data-tab="tabDashboard" onclick="selectCategory('tabDashboard')">Dashboard Overview</button>
+          <button class="drawer-item-btn" data-tab="tabBranding" onclick="selectCategory('tabBranding')">Branding, Categories &amp; Theme</button>
+          <button class="drawer-item-btn" data-tab="tabVideo" onclick="selectCategory('tabVideo')">Video Manager</button>
+          <button class="drawer-item-btn" data-tab="tabUpdate" onclick="selectCategory('tabUpdate')">Update &amp; Maintenance</button>
+          <button class="drawer-item-btn" data-tab="tabSwitches" onclick="selectCategory('tabSwitches')">Unlimited Buttons</button>
+          <button class="drawer-item-btn" data-tab="tabKeys" onclick="selectCategory('tabKeys')">Keys &amp; Limits</button>
+          <button class="drawer-item-btn" data-tab="tabLogs" onclick="selectCategory('tabLogs')">Logs &amp; Bypass</button>
+        </div>
+      </div>
+
+      <div class="drawer-footer">
+        <button type="button" class="btn-logout" onclick="requestLogout()">LOG OUT</button>
+      </div>
+    </aside>
+
+    <div class="wrap">
+      <!-- Top Header -->
+      <div class="topbar">
+        <div class="top-left">
+          <button type="button" class="drawer-trigger" title="Open Categories" onclick="openDrawer()">
+            <span></span>
+            <span></span>
+            <span></span>
+          </button>
+          <div class="brand-box">
+            <div class="logo-preview">
+              <img id="topLogoImg" alt="Logo" />
+              <span id="topLogoFallback">ZX</span>
+            </div>
+            <div>
+              <h1 id="topBrandHeading">ZEROX ADMIN PANEL</h1>
+              <p>Firebase Path: <strong>ZEROX</strong> • Project: <strong>riyadpanelshop</strong></p>
+            </div>
+          </div>
+        </div>
+
+        <div class="top-right">
+          <span id="adminUserEmailBadge" class="admin-email-chip">Admin</span>
+          <div id="dbStatusBadge" class="db-pill">Connected</div>
+        </div>
+      </div>
+
+      <!-- Category Tabs (Dashboard on Top) -->
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="tabDashboard" onclick="selectCategory('tabDashboard')">Dashboard</button>
+        <button class="tab-btn" data-tab="tabBranding" onclick="selectCategory('tabBranding')">Branding &amp; Theme</button>
+        <button class="tab-btn" data-tab="tabVideo" onclick="selectCategory('tabVideo')">Video Manager</button>
+        <button class="tab-btn" data-tab="tabUpdate" onclick="selectCategory('tabUpdate')">Update &amp; Maint</button>
+        <button class="tab-btn" data-tab="tabSwitches" onclick="selectCategory('tabSwitches')">Unlimited Buttons</button>
+        <button class="tab-btn" data-tab="tabKeys" onclick="selectCategory('tabKeys')">Keys &amp; Limits</button>
+        <button class="tab-btn" data-tab="tabLogs" onclick="selectCategory('tabLogs')">Logs &amp; Bypass</button>
+      </div>
+
+      <!-- TAB 0: DASHBOARD -->
+      <div id="tabDashboard" class="panel-section active">
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-label">Total Keys</div>
+            <div id="dashKeysCount" class="stat-value">0</div>
+            <div class="stat-sub">Active &amp; configured access keys in ZEROX/keys</div>
+          </div>
+
+          <div class="stat-card">
+            <div class="stat-label">Video Collection</div>
+            <div id="dashVideoCount" class="stat-value">0</div>
+            <div id="dashVideoSub" class="stat-sub">No active video in collection</div>
+          </div>
+
+          <div class="stat-card">
+            <div class="stat-label">Total Switches</div>
+            <div id="dashSwitchesCount" class="stat-value">0</div>
+            <div class="stat-sub">Paste File &amp; Mod File buttons in ZEROX/switches</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Quick Control Guide</div>
+          <div class="guide-text">
+            Use <strong>Branding &amp; Theme</strong> to rename the 2 categories (<strong>Aimbot</strong> &amp; <strong>Location</strong>) and mix custom theme colors. Use <strong>Unlimited Buttons</strong> to assign each switch to Category 1 or Category 2 live.
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn-secondary" onclick="selectCategory('tabBranding')">Categories &amp; Theme</button>
+            <button type="button" class="btn-secondary" onclick="selectCategory('tabSwitches')">Manage Switches</button>
+            <button type="button" class="btn-secondary" onclick="selectCategory('tabKeys')">Manage Keys</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 1: BRANDING, CATEGORIES & THEME MIXER -->
+      <div id="tabBranding" class="panel-section">
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-title">App Branding, Menu &amp; 2 Categories</div>
+            <p class="guide-text">Set brand name, menu title, logo, community links, and rename the 2 floating categories (<strong>ZEROX/categories</strong>).</p>
+            <div class="row-2">
+              <div class="field">
+                <label>Minimized Pill / Brand Name</label>
+                <input id="brandNameInput" class="input" type="text" placeholder="ZEROX TEAM" />
+              </div>
+              <div class="field">
+                <label>Floating Menu Header Title</label>
+                <input id="moreTitleInput" class="input" type="text" placeholder="ZEROX LILAC" />
+              </div>
+            </div>
+
+            <div class="row-2">
+              <div class="field">
+                <label>Category 1 Name (Default: Aimbot)</label>
+                <input id="cat1NameInput" class="input" type="text" placeholder="Aimbot" />
+              </div>
+              <div class="field">
+                <label>Category 2 Name (Default: Location)</label>
+                <input id="cat2NameInput" class="input" type="text" placeholder="Location" />
+              </div>
+            </div>
+
+            <div class="field">
+              <label>Logo Image URL (Auto Circle in App)</label>
+              <input id="brandLogoInput" class="input" type="text" placeholder="https://i.ibb.co/.../logo.png" />
+            </div>
+            <div class="row-2">
+              <div class="field">
+                <label>Telegram Channel Link</label>
+                <input id="brandTgInput" class="input" type="text" placeholder="https://t.me/zerox" />
+              </div>
+              <div class="field">
+                <label>WhatsApp Channel Link</label>
+                <input id="brandWaInput" class="input" type="text" placeholder="https://wa.me/..." />
+              </div>
+            </div>
+            <button class="btn-primary" onclick="saveBranding()">SAVE BRANDING &amp; CATEGORIES</button>
+          </div>
+
+          <div class="card">
+            <div class="card-title">
+              <span>2-Color Mixer &amp; Theme (ZEROX/theme)</span>
+              <span id="mixedHexBadge" class="badge-slot">#C77DFF</span>
+            </div>
+            <p class="guide-text">Mix Color A and Color B with the blend slider to generate a custom accent color for the floating menu.</p>
+
+            <div class="mixer-box">
+              <div class="color-pair-row">
+                <div class="color-chip-card">
+                  <div>
+                    <div style="font-size:10px;color:var(--muted);font-weight:700;">COLOR A</div>
+                    <div id="colorAHexLabel" style="font-size:11.5px;font-weight:800;color:#fff;">#C77DFF</div>
+                  </div>
+                  <input id="mixColorA" type="color" value="#c77dff" oninput="updateMixedColorPreview()" />
+                </div>
+
+                <div class="color-chip-card">
+                  <div>
+                    <div style="font-size:10px;color:var(--muted);font-weight:700;">COLOR B</div>
+                    <div id="colorBHexLabel" style="font-size:11.5px;font-weight:800;color:#fff;">#FF4ECD</div>
+                  </div>
+                  <input id="mixColorB" type="color" value="#ff4ecd" oninput="updateMixedColorPreview()" />
+                </div>
+              </div>
+
+              <label style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);font-weight:700;">
+                <span>Color Mix Ratio</span>
+                <span id="mixRatioLabel" style="color:var(--gold);">50%</span>
+              </label>
+              <input id="mixRatioSlider" class="mix-slider" type="range" min="0" max="100" value="50" oninput="updateMixedColorPreview()" />
+
+              <div id="mixedPreviewBar" class="mixed-preview-bar" style="background:#e364e6;">
+                <span>MIXED ACCENT PREVIEW</span>
+                <span id="mixedPreviewHex">#E364E6</span>
+              </div>
+            </div>
+
+            <div class="field">
+              <label>Panel Background Color (Optional)</label>
+              <input id="themeBgHexInput" class="input" type="text" placeholder="#12091D" value="#12091D" />
+            </div>
+
+            <button class="btn-primary" onclick="saveThemeMix()">APPLY MIXED THEME TO FIREBASE</button>
+
+            <div style="margin-top:14px;padding-top:12px;border-top:1px solid rgba(245,185,53,0.2);">
+              <div class="field">
+                <label>Server Status Text (ZEROX/moreMenu)</label>
+                <input id="moreServerInput" class="input" type="text" placeholder="ONLINE • ROOT VIP" />
+              </div>
+              <div class="field">
+                <label>Notice / Announcement Banner</label>
+                <input id="moreNoticeInput" class="input" type="text" placeholder="All root modules updated." />
+              </div>
+              <button class="btn-secondary" style="width:100%;height:36px;" onclick="saveMoreMenu()">SAVE SERVER &amp; NOTICE</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: VIDEO COLLECTION MANAGER -->
+      <div id="tabVideo" class="panel-section">
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-title">
+              <span id="videoFormModeLabel">Add Video to Collection (ZEROX/videoCollection)</span>
+              <button type="button" class="btn-secondary" onclick="resetVideoCollectionForm(true)">Clear / New</button>
+            </div>
+            <p class="guide-text">
+              Save multiple asset video files in your collection. Enabling any video automatically disables the other videos while keeping all of them saved.
+            </p>
+
+            <div class="field">
+              <label>Collection Title (Optional)</label>
+              <input id="vidColTitleInput" class="input" type="text" placeholder="e.g. Intro Clip 1" />
+            </div>
+
+            <div class="field">
+              <label>Asset Video File Name (in Sketchware Assets)</label>
+              <input id="vidColFileInput" class="input" type="text" placeholder="bg1.mp4" />
+            </div>
+
+            <div class="field">
+              <label>Initial Status When Saved</label>
+              <select id="vidColInitialState" class="select">
+                <option value="false">Saved (Disabled)</option>
+                <option value="true">Enabled (Turn Off Other Videos)</option>
+              </select>
+            </div>
+
+            <button id="saveVideoColBtn" class="btn-primary" onclick="saveVideoCollectionItem()">ADD VIDEO TO COLLECTION</button>
+          </div>
+
+          <div class="card">
+            <div class="card-title">
+              <span>Saved Video Collection (<span id="videoColCountLabel">0</span>)</span>
+              <span id="activeCollectionBadge" class="badge-warn">NONE ENABLED</span>
+            </div>
+            <p class="guide-text">
+              Click <strong>Enable</strong> on any item to play that video and automatically disable others, or click <strong>Disable</strong> to turn off background video.
+            </p>
+            <div id="videoCollectionListBox" class="item-list">
+              <div class="item-meta">No videos in collection yet.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: UPDATE & MAINTENANCE -->
+      <div id="tabUpdate" class="panel-section">
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-title">
+              <span>Permanent Maintenance &amp; Update (ZEROX/maintenance)</span>
+              <span id="maintBadge" class="badge-ok">OFF</span>
+            </div>
+            <p class="guide-text">Lock the app with a maintenance or update modal until you turn it off here.</p>
+
+            <div class="field">
+              <label>Popup Status (Stays locked in app until turned OFF here)</label>
+              <select id="maintEnabledSelect" class="select" onchange="updatePopupPreview()">
+                <option value="false">OFF — Normal Login Allowed</option>
+                <option value="true">ON — Permanent Popup Active</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label>Popup Title</label>
+              <input id="maintTitleInput" class="input" type="text" placeholder="MAINTENANCE & UPDATE" oninput="updatePopupPreview()" />
+            </div>
+
+            <div class="field">
+              <label>Reason / Message</label>
+              <textarea id="maintReasonInput" class="textarea" placeholder="New version available or server maintenance in progress..." oninput="updatePopupPreview()"></textarea>
+            </div>
+
+            <div class="field">
+              <label>Update Link (URL — opens on button click)</label>
+              <input id="maintUpdateUrlInput" class="input" type="text" placeholder="https://t.me/your_channel_or_apk_link" oninput="updatePopupPreview()" />
+            </div>
+
+            <div class="row-2">
+              <button class="btn-primary" onclick="saveMaintenanceConfig()">SAVE UPDATE / MAINTENANCE</button>
+              <button type="button" class="btn-secondary" style="height:41px;margin-top:4px;" onclick="turnOffMaintenanceNow()">TURN OFF POPUP</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">App Popup Preview</div>
+            <div class="popup-preview">
+              <div id="prevMaintBrand" class="popup-preview-sub">ZEROX TEAM</div>
+              <div id="prevMaintTitle" class="popup-preview-title">MAINTENANCE &amp; UPDATE</div>
+              <div id="prevMaintReason" class="popup-preview-reason">System is currently under maintenance or update. Please wait until admin turns it off.</div>
+              <a id="prevMaintLinkBtn" class="popup-preview-btn" href="javascript:void(0)">UPDATE NOW</a>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 4: UNLIMITED SWITCHES / BUTTONS (WITH 2-CATEGORY SELECTOR) -->
+      <div id="tabSwitches" class="panel-section">
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-title">
+              <span id="switchFormModeLabel">Add New Button (ZEROX/switches)</span>
+              <button type="button" class="btn-secondary" onclick="resetSwitchForm(true)">Clear / New</button>
+            </div>
+            <p class="guide-text">Select which of the 2 categories this switch belongs to, and choose Paste File or Mod File.</p>
+
+            <div class="field">
+              <label>Select Category (2 Categories)</label>
+              <select id="swCategorySelect" class="select">
+                <option id="optCat1" value="cat1">Category 1: Aimbot</option>
+                <option id="optCat2" value="cat2">Category 2: Location</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label>Select Switch Type</label>
+              <div class="mode-switcher">
+                <button type="button" id="btnTypePaste" class="mode-pill-btn active" onclick="setSwitchModeType('NORMAL')">
+                  PASTE FILE (RAW URL)
+                </button>
+                <button type="button" id="btnTypeMod" class="mode-pill-btn" onclick="setSwitchModeType('MOD_FILE')">
+                  MOD FILE (SEARCH &amp; REPLACE)
+                </button>
+              </div>
+              <input type="hidden" id="swModeTypeInput" value="NORMAL" />
+            </div>
+
+            <div class="row-2">
+              <div class="field">
+                <label>Button / Switch Title</label>
+                <input id="swTitleInput" class="input" type="text" placeholder="BODY HEADSHOT" />
+              </div>
+              <div class="field">
+                <label>Subtitle / Description</label>
+                <input id="swSubInput" class="input" type="text" placeholder="ROOT MODULE" />
+              </div>
+            </div>
+
+            <div class="row-2">
+              <div class="field">
+                <label>Button ID (Auto if empty)</label>
+                <input id="swIdInput" class="input" type="text" placeholder="Auto generated if blank" />
+              </div>
+              <div class="field">
+                <label>Target File Name</label>
+                <input id="swFileNameInput" class="input" type="text" placeholder="config.bin / libil2cpp.so" />
+              </div>
+            </div>
+
+            <div class="field">
+              <label>Root Directory / Target Path</label>
+              <input id="swTargetPathInput" class="input" type="text" placeholder="/data/data/com.dts.freefiremax/files/" />
+            </div>
+
+            <div id="pasteFieldsBox">
+              <div class="field">
+                <label>Raw File Download URL</label>
+                <input id="swRawUrlInput" class="input" type="text" placeholder="https://raw.githubusercontent.com/.../file.bin" />
+              </div>
+            </div>
+
+            <div id="modFieldsBox" style="display:none;">
+              <div class="row-2">
+                <div class="field">
+                  <label>Search Value (String or hex:00 11 22)</label>
+                  <input id="swSearchValInput" class="input" type="text" placeholder="e.g. 0.5 or hex:00 00 80 3F" />
+                </div>
+                <div class="field">
+                  <label>Replace Value (String or hex:00 11 22)</label>
+                  <input id="swReplaceValInput" class="input" type="text" placeholder="e.g. 9.9 or hex:00 00 20 41" />
+                </div>
+              </div>
+            </div>
+
+            <button id="saveSwitchBtn" class="btn-primary" onclick="saveSwitchItem()">ADD BUTTON TO FIREBASE</button>
+          </div>
+
+          <div class="card">
+            <div class="card-title">
+              <span>Buttons List (<span id="switchCountLabel">0</span>)</span>
+              <select id="filterModeSelect" class="select" style="width:auto;height:30px;font-size:11px;" onchange="renderSwitchesList()">
+                <option value="ALL">All Switches</option>
+                <option id="filterCat1Opt" value="CAT_1">Cat 1: Aimbot</option>
+                <option id="filterCat2Opt" value="CAT_2">Cat 2: Location</option>
+                <option value="NORMAL">Paste File Only</option>
+                <option value="MOD_FILE">Mod File Only</option>
+              </select>
+            </div>
+            <div id="switchesListBox" class="item-list">
+              <div class="item-meta">Loading buttons...</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 5: KEYS & LIMITS -->
+      <div id="tabKeys" class="panel-section">
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-title">Create / Update Key (ZEROX/keys)</div>
+            <p class="guide-text">Set key credentials, device limits, login limits, and expiration duration.</p>
+            <div class="row-2">
+              <div class="field">
+                <label>Key / Username</label>
+                <input id="keyCodeInput" class="input" type="text" placeholder="ZEROX-VIP" />
+              </div>
+              <div class="field">
+                <label>Password</label>
+                <input id="keyPassInput" class="input" type="text" placeholder="1234" />
+              </div>
+            </div>
+
+            <div class="row-3">
+              <div class="field">
+                <label>Max Devices</label>
+                <input id="keyMaxDevicesInput" class="input" type="number" min="1" value="2" />
+              </div>
+              <div class="field">
+                <label>Max Total Logins</label>
+                <input id="keyMaxTotalInput" class="input" type="number" min="1" value="5" />
+              </div>
+              <div class="field">
+                <label>Per Device Limit</label>
+                <input id="keyMaxPerDevInput" class="input" type="number" min="1" value="2" />
+              </div>
+            </div>
+
+            <div class="row-4">
+              <div class="field">
+                <label>Days</label>
+                <input id="keyDaysInput" class="input" type="number" min="0" value="1" />
+              </div>
+              <div class="field">
+                <label>Hours</label>
+                <input id="keyHoursInput" class="input" type="number" min="0" value="0" />
+              </div>
+              <div class="field">
+                <label>Minutes</label>
+                <input id="keyMinsInput" class="input" type="number" min="0" value="0" />
+              </div>
+              <div class="field">
+                <label>Seconds</label>
+                <input id="keySecsInput" class="input" type="number" min="0" value="0" />
+              </div>
+            </div>
+
+            <button class="btn-primary" onclick="saveKeyConfig()">SAVE KEY &amp; LIMITS</button>
+          </div>
+
+          <div class="card">
+            <div class="card-title">Active Keys List</div>
+            <div id="keysListBox" class="item-list">
+              <div class="item-meta">Loading keys...</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 6: OFFLINE BYPASS OBB TARGETS & DEVICE LOGS -->
+      <div id="tabLogs" class="panel-section">
+        <div class="card">
+          <div class="card-title">Offline Bypass OBB Targets (ZEROX/bypass)</div>
+          <p class="guide-text">Select preset targets or enter comma-separated custom paths for offline bypass.</p>
+          <div class="check-grid">
+            <label class="check-card"><input id="bpFfIndia" type="checkbox" /> Free Fire India (ff_india)</label>
+            <label class="check-card"><input id="bpFf" type="checkbox" /> Free Fire (ff)</label>
+            <label class="check-card"><input id="bpFfMax" type="checkbox" /> Free Fire MAX (ff_max)</label>
+          </div>
+          <div class="field">
+            <label>Custom Root / OBB Paths (Comma separated, optional)</label>
+            <input id="bpCustomInput" class="input" type="text" placeholder="/data/media/0/Android/obb/com.dts.freefiremax" />
+          </div>
+          <button class="btn-primary" onclick="saveBypassTargets()">SAVE OFFLINE BYPASS TARGETS</button>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-title">Device Name &amp; Expiry Logs (ZEROX/logs)</div>
+            <div id="logsListBox" class="item-list">
+              <div class="item-meta">Loading device logs...</div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">Registered Devices (ZEROX/devices)</div>
+            <div id="devicesListBox" class="item-list">
+              <div class="item-meta">Loading registered devices...</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= CONFIRMATION MODAL ================= -->
+  <div id="confirmBackdrop" class="confirm-backdrop" role="dialog" aria-modal="true">
+    <div class="confirm-modal">
+      <div id="confirmTag" class="confirm-tag">CONFIRMATION REQUIRED</div>
+      <div id="confirmTitle" class="confirm-title">Save Changes?</div>
+      <div id="confirmDesc" class="confirm-desc">Please confirm that you want to apply these changes to Firebase.</div>
+      <div class="confirm-actions">
+        <button type="button" class="btn-cancel-modal" onclick="closeConfirmModal(false)">CANCEL</button>
+        <button type="button" id="confirmAcceptBtn" class="btn-confirm-modal" onclick="closeConfirmModal(true)">CONFIRM</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toastBar" class="toast-bar">Saved</div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import {
+      getAuth,
+      signInWithEmailAndPassword,
+      signOut,
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import {
+      getDatabase,
+      ref,
+      set,
+      update,
+      remove,
+      onValue
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDSCkoOnMCODgKZeeMvvVt7aEw5Y96PKgw",
+      authDomain: "riyadpanelshop.firebaseapp.com",
+      databaseURL: "https://riyadpanelshop-default-rtdb.firebaseio.com",
+      projectId: "riyadpanelshop",
+      storageBucket: "riyadpanelshop.firebasestorage.app",
+      messagingSenderId: "397220214994",
+      appId: "1:397220214994:web:ae1dc962b5cf652482150b",
+      measurementId: "G-T9D5RWC86E"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getDatabase(app);
+
+    let editingSwitchId = "";
+    let editingVideoColId = "";
+    let switchesCache = {};
+    let keysCache = {};
+    let videoCollectionCache = {};
+    let cat1Name = "Aimbot";
+    let cat2Name = "Location";
+    let currentMixedHex = "#E364E6";
+    let dbListenersAttached = false;
+    let pendingConfirmAction = null;
+
+    function showToast(msg) {
+      const bar = document.getElementById("toastBar");
+      bar.textContent = msg;
+      bar.classList.add("show");
+      clearTimeout(window.__zxToastTimer);
+      window.__zxToastTimer = setTimeout(() => bar.classList.remove("show"), 2300);
+    }
+
+    function sanitizePath(str) {
+      return String(str || "").trim().replace(/[.#$[\]/]/g, "_");
+    }
+
+    function hexToRgb(hex) {
+      const clean = String(hex || "#C77DFF").trim().replace("#", "");
+      const full = clean.length === 3
+        ? clean.split("").map(ch => ch + ch).join("")
+        : clean.padEnd(6, "0").slice(0, 6);
+      const num = parseInt(full, 16);
+      return {
+        r: (num >> 16) & 255,
+        g: (num >> 8) & 255,
+        b: num & 255
+      };
+    }
+
+    function rgbToHex(r, g, b) {
+      const clamp = n => Math.max(0, Math.min(255, Math.round(n)));
+      return "#" + [clamp(r), clamp(g), clamp(b)]
+        .map(v => v.toString(16).padStart(2, "0"))
+        .join("")
+        .toUpperCase();
+    }
+
+    window.updateMixedColorPreview = function() {
+      const hexA = document.getElementById("mixColorA").value || "#C77DFF";
+      const hexB = document.getElementById("mixColorB").value || "#FF4ECD";
+      const ratio = Math.max(0, Math.min(100, parseInt(document.getElementById("mixRatioSlider").value || "50", 10))) / 100;
+
+      const rgbA = hexToRgb(hexA);
+      const rgbB = hexToRgb(hexB);
+      const mixedHex = rgbToHex(
+        rgbA.r * (1 - ratio) + rgbB.r * ratio,
+        rgbA.g * (1 - ratio) + rgbB.g * ratio,
+        rgbA.b * (1 - ratio) + rgbB.b * ratio
+      );
+
+      currentMixedHex = mixedHex;
+      document.getElementById("colorAHexLabel").textContent = hexA.toUpperCase();
+      document.getElementById("colorBHexLabel").textContent = hexB.toUpperCase();
+      document.getElementById("mixRatioLabel").textContent = Math.round(ratio * 100) + "%";
+      document.getElementById("mixedHexBadge").textContent = mixedHex;
+      document.getElementById("mixedPreviewHex").textContent = mixedHex;
+      document.getElementById("mixedPreviewBar").style.background =
+        `linear-gradient(90deg, ${hexA}, ${mixedHex}, ${hexB})`;
+    };
+
+    function syncCategoryLabelsUI() {
+      document.getElementById("cat1NameInput").value = cat1Name;
+      document.getElementById("cat2NameInput").value = cat2Name;
+      document.getElementById("optCat1").textContent = `Category 1: ${cat1Name}`;
+      document.getElementById("optCat2").textContent = `Category 2: ${cat2Name}`;
+      document.getElementById("filterCat1Opt").textContent = `Cat 1: ${cat1Name}`;
+      document.getElementById("filterCat2Opt").textContent = `Cat 2: ${cat2Name}`;
+    }
+
+    function normalizeCategorySlot(rawCat) {
+      const c = String(rawCat || "").trim().toLowerCase();
+      if (c === "cat_2" || c === "cat2" || c === "category2" || c === "2" || c === "location" || c === cat2Name.trim().toLowerCase()) {
+        return "CAT_2";
+      }
+      return "CAT_1";
+    }
+
+    function getCategoryDisplayName(slot) {
+      return slot === "CAT_2" ? cat2Name : cat1Name;
+    }
+
+    function askConfirmation(title, description, onConfirmed, tagText = "CONFIRMATION REQUIRED") {
+      pendingConfirmAction = onConfirmed;
+      document.getElementById("confirmTag").textContent = tagText;
+      document.getElementById("confirmTitle").textContent = title;
+      document.getElementById("confirmDesc").textContent = description;
+      document.getElementById("confirmBackdrop").classList.add("open");
+    }
+
+    window.closeConfirmModal = function(accepted) {
+      document.getElementById("confirmBackdrop").classList.remove("open");
+      const action = pendingConfirmAction;
+      pendingConfirmAction = null;
+      if (accepted && typeof action === "function") {
+        action();
+      }
+    };
+
+    // Drawer Controls
+    window.openDrawer = function() {
+      document.getElementById("sideDrawer").classList.add("open");
+      document.getElementById("drawerBackdrop").classList.add("open");
+    };
+
+    window.closeDrawer = function() {
+      document.getElementById("sideDrawer").classList.remove("open");
+      document.getElementById("drawerBackdrop").classList.remove("open");
+    };
+
+    // Category Switching
+    window.selectCategory = function(tabId) {
+      document.querySelectorAll(".panel-section").forEach(s => s.classList.remove("active"));
+      document.querySelectorAll(".tab-btn").forEach(b => {
+        b.classList.toggle("active", b.dataset.tab === tabId);
+      });
+      document.querySelectorAll(".drawer-item-btn").forEach(b => {
+        b.classList.toggle("active", b.dataset.tab === tabId);
+      });
+      const targetSec = document.getElementById(tabId);
+      if (targetSec) targetSec.classList.add("active");
+      closeDrawer();
+    };
+
+    // Firebase Auth Login & Logout
+    window.loginWithEmailPassword = function() {
+      const email = document.getElementById("authEmailInput").value.trim();
+      const pass = document.getElementById("authPasswordInput").value;
+      const errBox = document.getElementById("authErrorBox");
+      const btn = document.getElementById("authLoginBtn");
+
+      errBox.style.display = "none";
+      if (!email || !pass) {
+        errBox.textContent = "Please enter both email and password to sign in.";
+        errBox.style.display = "block";
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = "SIGNING IN...";
+
+      signInWithEmailAndPassword(auth, email, pass)
+        .then(() => {
+          btn.disabled = false;
+          btn.textContent = "SIGN IN TO ADMIN PANEL";
+          showToast("Signed in successfully");
+        })
+        .catch(err => {
+          btn.disabled = false;
+          btn.textContent = "SIGN IN TO ADMIN PANEL";
+          errBox.textContent = err.message || "Authentication failed. Check email and password.";
+          errBox.style.display = "block";
+        });
+    };
+
+    window.requestLogout = function() {
+      closeDrawer();
+      askConfirmation(
+        "Log Out of Admin Panel?",
+        "You will be signed out of your Firebase Admin session and returned to the login screen.",
+        () => {
+          signOut(auth)
+            .then(() => showToast("Logged out"))
+            .catch(err => showToast("Logout error: " + err.message));
+        },
+        "SESSION LOG OUT"
+      );
+    };
+
+    onAuthStateChanged(auth, user => {
+      const authScreen = document.getElementById("authScreen");
+      const mainShell = document.getElementById("mainAdminShell");
+      const badge = document.getElementById("adminUserEmailBadge");
+
+      if (user) {
+        authScreen.style.display = "none";
+        mainShell.style.display = "block";
+        badge.textContent = user.email || "Admin";
+        if (!dbListenersAttached) {
+          attachDatabaseListeners();
+          dbListenersAttached = true;
+        }
+      } else {
+        mainShell.style.display = "none";
+        authScreen.style.display = "flex";
+      }
+    });
+
+    function updateDashboardCounters() {
+      const keysCount = Object.keys(keysCache || {}).length;
+      const switchesCount = Object.keys(switchesCache || {}).length;
+      const colEntries = Object.entries(videoCollectionCache || {});
+      const colCount = colEntries.length;
+
+      const activeItem = colEntries.find(([, item]) => Boolean(item && item.enabled === true));
+
+      document.getElementById("dashKeysCount").textContent = String(keysCount);
+      document.getElementById("dashVideoCount").textContent = String(colCount);
+      document.getElementById("dashSwitchesCount").textContent = String(switchesCount);
+
+      const vidSub = document.getElementById("dashVideoSub");
+      if (activeItem) {
+        const vObj = activeItem[1];
+        vidSub.textContent = `Active: ${vObj.title || vObj.fileName} (${vObj.fileName})`;
+      } else if (colCount > 0) {
+        vidSub.textContent = `${colCount} saved in collection • None enabled`;
+      } else {
+        vidSub.textContent = "No videos in collection yet";
+      }
+    }
+
+    function attachDatabaseListeners() {
+      // 1. Branding & Menu
+      onValue(ref(db, "ZEROX/branding"), snap => {
+        const data = snap.val();
+        if (!data) return;
+        const bName = data.name || "ZEROX TEAM";
+        document.getElementById("topBrandHeading").textContent = bName.toUpperCase() + " ADMIN PANEL";
+        document.getElementById("prevMaintBrand").textContent = bName.toUpperCase();
+        document.getElementById("topLogoFallback").textContent = bName.slice(0, 2).toUpperCase();
+        document.getElementById("brandNameInput").value = data.name || "";
+        if (data.menuTitle) {
+          document.getElementById("moreTitleInput").value = data.menuTitle;
+        }
+        const logoVal = data.logo || data.logoUrl || "";
+        document.getElementById("brandLogoInput").value = logoVal;
+        document.getElementById("brandTgInput").value = data.telegram || "";
+        document.getElementById("brandWaInput").value = data.whatsapp || "";
+
+        const img = document.getElementById("topLogoImg");
+        const fb = document.getElementById("topLogoFallback");
+        if (logoVal) {
+          img.src = logoVal;
+          img.style.display = "block";
+          fb.style.display = "none";
+          img.onerror = () => {
+            img.style.display = "none";
+            fb.style.display = "block";
+          };
+        } else {
+          img.style.display = "none";
+          fb.style.display = "block";
+        }
+      });
+
+      onValue(ref(db, "ZEROX/categories"), snap => {
+        const data = snap.val();
+        if (data) {
+          if (data.cat1) cat1Name = String(data.cat1).trim() || "Aimbot";
+          if (data.cat2) cat2Name = String(data.cat2).trim() || "Location";
+        }
+        syncCategoryLabelsUI();
+        renderSwitchesList();
+      });
+
+      onValue(ref(db, "ZEROX/theme"), snap => {
+        const data = snap.val();
+        if (!data) return;
+        if (data.colorA) document.getElementById("mixColorA").value = data.colorA;
+        if (data.colorB) document.getElementById("mixColorB").value = data.colorB;
+        if (typeof data.ratio === "number") document.getElementById("mixRatioSlider").value = String(data.ratio);
+        if (data.bg) document.getElementById("themeBgHexInput").value = data.bg;
+        updateMixedColorPreview();
+      });
+
+      onValue(ref(db, "ZEROX/moreMenu"), snap => {
+        const data = snap.val();
+        if (!data) return;
+        if (data.menuTitle) document.getElementById("moreTitleInput").value = data.menuTitle;
+        document.getElementById("moreServerInput").value = data.serverText || "";
+        document.getElementById("moreNoticeInput").value = data.noticeText || "";
+      });
+
+      // 2. Video Collection Listener
+      onValue(ref(db, "ZEROX/videoCollection"), snap => {
+        videoCollectionCache = snap.val() || {};
+        renderVideoCollectionList();
+        updateDashboardCounters();
+      });
+
+      // 3. Maintenance
+      onValue(ref(db, "ZEROX/maintenance"), snap => {
+        const data = snap.val();
+        if (!data) return;
+        const isOn = Boolean(data.enabled === true || data.active === true || String(data.enabled).toLowerCase() === "true");
+        document.getElementById("maintEnabledSelect").value = isOn ? "true" : "false";
+        if (data.title) document.getElementById("maintTitleInput").value = data.title;
+        const rText = data.reason || data.message || "";
+        if (rText) document.getElementById("maintReasonInput").value = rText;
+        const uLink = data.updateUrl || data.link || "";
+        document.getElementById("maintUpdateUrlInput").value = uLink;
+        updatePopupPreview();
+      });
+
+      // 4. Switches
+      onValue(ref(db, "ZEROX/switches"), snap => {
+        switchesCache = snap.val() || {};
+        renderSwitchesList();
+        updateDashboardCounters();
+      });
+
+      // 5. Keys
+      onValue(ref(db, "ZEROX/keys"), snap => {
+        const box = document.getElementById("keysListBox");
+        const val = snap.val() || {};
+        keysCache = val;
+        updateDashboardCounters();
+
+        const entries = Object.entries(val);
+        if (!entries.length) {
+          box.innerHTML = `<div class="item-meta">No keys found in ZEROX/keys.</div>`;
+          return;
+        }
+
+        window.__zxKeysCache = val;
+        box.innerHTML = entries.map(([id, k]) => {
+          const exp = Number(k.expiresAt || 0);
+          const expired = exp > 0 && Date.now() > exp;
+          const expStr = exp > 0 ? new Date(exp).toLocaleString() : "No Expiry";
+          return `
+            <div class="item-box">
+              <div class="item-top">
+                <span class="item-title">${k.key || id} (${k.password || ""})</span>
+                <span class="${expired ? "badge-warn" : "badge-ok"}">${expired ? "EXPIRED" : "ACTIVE"}</span>
+              </div>
+              <div class="item-meta">
+                Max Devices: <strong>${k.maxDevices || 1}</strong> •
+                Total Limit: <strong>${k.usedCount || 0}/${k.maxTotalUsers || 1}</strong> •
+                Per Device: <strong>${k.maxPerDevice || 1}</strong><br/>
+                Expiry: ${expStr}
+              </div>
+              <div class="item-actions">
+                <button class="btn-secondary" onclick="fillKeyForm('${id}', window.__zxKeysCache['${id}'])">Edit</button>
+                <button class="btn-danger" onclick="deleteKeyItem('${id}')">Delete</button>
+              </div>
+            </div>
+          `;
+        }).join("");
+      });
+
+      // 6. Bypass & Logs
+      onValue(ref(db, "ZEROX/bypass"), snap => {
+        const val = snap.val();
+        const arr = Array.isArray(val)
+          ? val.map(v => String(v).trim().toLowerCase())
+          : (val && typeof val === "object" ? Object.values(val).map(v => String(v).trim().toLowerCase()) : []);
+
+        document.getElementById("bpFfIndia").checked = arr.includes("ff_india");
+        document.getElementById("bpFf").checked = arr.includes("ff");
+        document.getElementById("bpFfMax").checked = arr.includes("ff_max");
+        const customs = arr.filter(x => x && x !== "ff_india" && x !== "ff" && x !== "ff_max");
+        document.getElementById("bpCustomInput").value = customs.join(", ");
+      });
+
+      onValue(ref(db, "ZEROX/logs"), snap => {
+        const box = document.getElementById("logsListBox");
+        const val = snap.val();
+        if (!val) {
+          box.innerHTML = `<div class="item-meta">No device logs received yet.</div>`;
+          return;
+        }
+
+        const rows = [];
+        Object.entries(val).forEach(([keyName, devMap]) => {
+          if (!devMap || typeof devMap !== "object") return;
+          Object.entries(devMap).forEach(([devId, info]) => {
+            rows.push({
+              keyName,
+              devId,
+              deviceName: info.deviceName || devId,
+              status: info.status || "UNKNOWN",
+              expiresAt: Number(info.expiresAt || 0),
+              timestamp: Number(info.timestamp || 0)
+            });
+          });
+        });
+
+        rows.sort((a, b) => b.timestamp - a.timestamp);
+        box.innerHTML = rows.map(r => {
+          const expText = r.expiresAt > 0 ? new Date(r.expiresAt).toLocaleString() : "N/A";
+          const timeText = r.timestamp > 0 ? new Date(r.timestamp).toLocaleString() : "";
+          const isBad = r.status.includes("EXPIRED") || r.status.includes("LIMIT") || r.status.includes("INVALID") || r.status.includes("WRONG");
+          return `
+            <div class="item-box">
+              <div class="item-top">
+                <span class="item-title">${r.deviceName}</span>
+                <span class="${isBad ? "badge-warn" : "badge-ok"}">${r.status}</span>
+              </div>
+              <div class="item-meta">
+                Key: <strong>${r.keyName}</strong> • Device ID: ${r.devId}<br/>
+                Expiry: ${expText}<br/>
+                Time: ${timeText}
+              </div>
+            </div>
+          `;
+        }).join("");
+      });
+
+      onValue(ref(db, "ZEROX/devices"), snap => {
+        const box = document.getElementById("devicesListBox");
+        const val = snap.val();
+        if (!val) {
+          box.innerHTML = `<div class="item-meta">No registered devices yet.</div>`;
+          return;
+        }
+
+        const rows = [];
+        Object.entries(val).forEach(([keyName, devMap]) => {
+          if (!devMap || typeof devMap !== "object") return;
+          Object.entries(devMap).forEach(([devId, info]) => {
+            rows.push({
+              keyName,
+              devId,
+              deviceName: info.deviceName || devId,
+              loginCount: info.loginCount || 0,
+              maxPerDevice: info.maxPerDevice || 1,
+              status: info.status || "ACTIVE"
+            });
+          });
+        });
+
+        box.innerHTML = rows.map(r => `
+          <div class="item-box">
+            <div class="item-top">
+              <span class="item-title">${r.deviceName}</span>
+              <span class="badge-ok">Logins: ${r.loginCount}/${r.maxPerDevice}</span>
+            </div>
+            <div class="item-meta">
+              Key: <strong>${r.keyName}</strong> • Device ID: ${r.devId} • Status: ${r.status}
+            </div>
+          </div>
+        `).join("");
+      });
+    }
+
+    // 1. Branding, Categories & Theme Mixer
+    window.saveBranding = function() {
+      const name = document.getElementById("brandNameInput").value.trim() || "ZEROX TEAM";
+      const menuTitle = document.getElementById("moreTitleInput").value.trim() || "ZEROX LILAC";
+      const nextCat1 = document.getElementById("cat1NameInput").value.trim() || "Aimbot";
+      const nextCat2 = document.getElementById("cat2NameInput").value.trim() || "Location";
+      const logo = document.getElementById("brandLogoInput").value.trim();
+      const telegram = document.getElementById("brandTgInput").value.trim();
+      const whatsapp = document.getElementById("brandWaInput").value.trim();
+
+      askConfirmation(
+        "Save Branding & Categories?",
+        `Save brand "${name}" and set categories to "${nextCat1}" & "${nextCat2}"?`,
+        () => {
+          cat1Name = nextCat1;
+          cat2Name = nextCat2;
+          syncCategoryLabelsUI();
+
+          update(ref(db), {
+            "ZEROX/branding/name": name,
+            "ZEROX/branding/menuTitle": menuTitle,
+            "ZEROX/branding/logo": logo,
+            "ZEROX/branding/logoUrl": logo,
+            "ZEROX/branding/telegram": telegram,
+            "ZEROX/branding/whatsapp": whatsapp,
+            "ZEROX/branding/updatedAt": Date.now(),
+            "ZEROX/categories": {
+              cat1: nextCat1,
+              cat2: nextCat2,
+              updatedAt: Date.now()
+            }
+          }).then(() => showToast("Branding & categories saved"))
+            .catch(err => showToast("Error: " + err.message));
+        }
+      );
+    };
+
+    window.saveThemeMix = function() {
+      const colorA = document.getElementById("mixColorA").value || "#C77DFF";
+      const colorB = document.getElementById("mixColorB").value || "#FF4ECD";
+      const ratio = parseInt(document.getElementById("mixRatioSlider").value || "50", 10);
+      const bg = document.getElementById("themeBgHexInput").value.trim() || "#12091D";
+      updateMixedColorPreview();
+
+      askConfirmation(
+        "Apply Mixed Theme Color?",
+        `Set mixed accent color ${currentMixedHex} to Firebase for the floating overlay?`,
+        () => {
+          update(ref(db), {
+            "ZEROX/theme": {
+              colorA,
+              colorB,
+              ratio,
+              accent: currentMixedHex,
+              lilac: currentMixedHex,
+              bg,
+              updatedAt: Date.now()
+            },
+            "ZEROX/branding/themeColor": currentMixedHex,
+            "ZEROX/branding/lilacColor": currentMixedHex
+          }).then(() => showToast("Mixed theme applied: " + currentMixedHex))
+            .catch(err => showToast("Error: " + err.message));
+        }
+      );
+    };
+
+    window.saveMoreMenu = function() {
+      const menuTitle = document.getElementById("moreTitleInput").value.trim() || "ZEROX LILAC";
+      const serverText = document.getElementById("moreServerInput").value.trim() || "ONLINE...";
+      const noticeText = document.getElementById("moreNoticeInput").value.trim();
+
+      askConfirmation(
+        "Save Server & Notice?",
+        "Publish this server status and announcement banner to ZEROX/moreMenu?",
+        () => {
+          set(ref(db, "ZEROX/moreMenu"), {
+            menuTitle,
+            serverText,
+            noticeText,
+            updatedAt: Date.now()
+          }).then(() => showToast("Server & notice saved"))
+            .catch(err => showToast("Error: " + err.message));
+        }
+      );
+    };
+
+    // 2. Video Collection Manager
+    window.resetVideoCollectionForm = function(showMsg = false) {
+      editingVideoColId = "";
+      document.getElementById("videoFormModeLabel").textContent = "Add Video to Collection (ZEROX/videoCollection)";
+      document.getElementById("saveVideoColBtn").textContent = "ADD VIDEO TO COLLECTION";
+      document.getElementById("vidColTitleInput").value = "";
+      document.getElementById("vidColFileInput").value = "";
+      document.getElementById("vidColInitialState").value = "false";
+      if (showMsg) showToast("Video form cleared");
+    };
+
+    window.editVideoCollectionItem = function(itemId) {
+      const item = videoCollectionCache[itemId];
+      if (!item) return;
+      editingVideoColId = itemId;
+      document.getElementById("videoFormModeLabel").textContent = "Edit Video: " + (item.title || item.fileName || itemId);
+      document.getElementById("saveVideoColBtn").textContent = "UPDATE VIDEO COLLECTION";
+      document.getElementById("vidColTitleInput").value = item.title || "";
+      document.getElementById("vidColFileInput").value = item.fileName || "";
+      document.getElementById("vidColInitialState").value = item.enabled ? "true" : "false";
+      showToast("Editing video collection item");
+    };
+
+    window.saveVideoCollectionItem = function() {
+      const titleInput = document.getElementById("vidColTitleInput").value.trim();
+      const fileName = document.getElementById("vidColFileInput").value.trim();
+      const wantEnable = document.getElementById("vidColInitialState").value === "true";
+
+      if (!fileName) {
+        showToast("Please enter the asset video file name (e.g. bg1.mp4)");
+        return;
+      }
+
+      const displayTitle = titleInput || fileName;
+      const isEditing = Boolean(editingVideoColId);
+      const itemId = sanitizePath(editingVideoColId || ("vid_" + Date.now() + "_" + Math.floor(Math.random() * 1000)));
+
+      askConfirmation(
+        isEditing ? "Update Video Collection?" : "Save Video to Collection?",
+        wantEnable
+          ? `Save "${displayTitle}" (${fileName}) as ENABLED? All other saved videos will remain saved but disabled.`
+          : `Save "${displayTitle}" (${fileName}) to your video collection?`,
+        () => {
+          const updates = {};
+
+          if (wantEnable) {
+            Object.keys(videoCollectionCache || {}).forEach(existingId => {
+              if (existingId !== itemId) {
+                updates[`ZEROX/videoCollection/${existingId}/enabled`] = false;
+              }
+            });
+            updates["ZEROX/video"] = {
+              enabled: true,
+              fileName,
+              activeId: itemId,
+              updatedAt: Date.now()
+            };
+          } else if (isEditing && videoCollectionCache[itemId] && videoCollectionCache[itemId].enabled === true) {
+            updates["ZEROX/video"] = {
+              enabled: false,
+              fileName: "",
+              activeId: "",
+              updatedAt: Date.now()
+            };
+          }
+
+          updates[`ZEROX/videoCollection/${itemId}`] = {
+            id: itemId,
+            title: displayTitle,
+            fileName,
+            enabled: wantEnable,
+            updatedAt: Date.now()
+          };
+
+          update(ref(db), updates)
+            .then(() => {
+              resetVideoCollectionForm(false);
+              showToast(isEditing ? "Video collection updated" : "Video saved to collection");
+            })
+            .catch(err => showToast("Error: " + err.message));
+        }
+      );
+    };
+
+    window.toggleVideoCollectionEnable = function(itemId, targetEnable) {
+      const item = videoCollectionCache[itemId];
+      if (!item) return;
+      const enableFlag = Boolean(targetEnable);
+
+      askConfirmation(
+        enableFlag ? "Enable This Video?" : "Disable This Video?",
+        enableFlag
+          ? `Enable "${item.title || item.fileName}" (${item.fileName})? All other collection videos will be disabled automatically.`
+          : `Disable "${item.title || item.fileName}"? It will stay saved in your collection.`,
+        () => {
+          const updates = {};
+          if (enableFlag) {
+            Object.keys(videoCollectionCache || {}).forEach(existingId => {
+              updates[`ZEROX/videoCollection/${existingId}/enabled`] = (existingId === itemId);
+            });
+            updates["ZEROX/video"] = {
+              enabled: true,
+              fileName: item.fileName || "",
+              activeId: itemId,
+              updatedAt: Date.now()
+            };
+          } else {
+            updates[`ZEROX/videoCollection/${itemId}/enabled`] = false;
+            updates["ZEROX/video"] = {
+              enabled: false,
+              fileName: "",
+              activeId: "",
+              updatedAt: Date.now()
+            };
+          }
+
+          update(ref(db), updates)
+            .then(() => {
+              showToast(enableFlag ? `Enabled: ${item.fileName}` : `Disabled: ${item.fileName}`);
+            })
+            .catch(err => showToast("Error: " + err.message));
+        }
+      );
+    };
+
+    window.deleteVideoCollectionItem = function(itemId) {
+      const item = videoCollectionCache[itemId];
+      if (!item) return;
+
+      askConfirmation(
+        "Delete Video From Collection?",
+        `Remove "${item.title || item.fileName}" (${item.fileName}) permanently from your collection?`,
+        () => {
+          if (editingVideoColId === itemId) {
+            resetVideoCollectionForm(false);
+          }
+          const updates = {};
+          updates[`ZEROX/videoCollection/${itemId}`] = null;
+          if (item.enabled === true) {
+            updates["ZEROX/video"] = {
+              enabled: false,
+              fileName: "",
+              activeId: "",
+              updatedAt: Date.now()
+            };
+          }
+          update(ref(db), updates)
+            .then(() => showToast("Deleted from collection"))
+            .catch(err => showToast("Error: " + err.message));
+        },
+        "DELETE CONFIRMATION"
+      );
+    };
+
+    function renderVideoCollectionList() {
+      const box = document.getElementById("videoCollectionListBox");
+      const countLabel = document.getElementById("videoColCountLabel");
+      const activeBadge = document.getElementById("activeCollectionBadge");
+
+      const entries = Object.entries(videoCollectionCache || {});
+      countLabel.textContent = String(entries.length);
+
+      const activeEntry = entries.find(([, v]) => Boolean(v && v.enabled === true));
+      if (activeEntry) {
+        const actObj = activeEntry[1];
+        activeBadge.textContent = `ACTIVE: ${actObj.fileName || ""}`;
+        activeBadge.className = "badge-ok";
+      } else {
+        activeBadge.textContent = "NONE ENABLED";
+        activeBadge.className = "badge-warn";
+      }
+
+      if (!entries.length) {
+        box.innerHTML = `<div class="item-meta">No videos in collection yet. Add one on the left.</div>`;
+        return;
+      }
+
+      box.innerHTML = entries.map(([id, v]) => {
+        const isEnabled = Boolean(v && v.enabled === true);
+        return `
+          <div class="item-box ${isEnabled ? "active-collection" : ""}">
+            <div class="item-top">
+              <span class="item-title">${v.title || v.fileName || id}</span>
+              <span class="${isEnabled ? "badge-ok" : "badge-warn"}">${isEnabled ? "ENABLED" : "DISABLED"}</span>
+            </div>
+            <div class="item-meta">
+              Asset File: <strong>${v.fileName || ""}</strong>
+            </div>
+            <div class="item-actions">
+              ${isEnabled
+                ? `<button class="btn-toggle-off" onclick="toggleVideoCollectionEnable('${id}', false)">Disable</button>`
+                : `<button class="btn-toggle-on" onclick="toggleVideoCollectionEnable('${id}', true)">Enable</button>`
+              }
+              <button class="btn-secondary" onclick="editVideoCollectionItem('${id}')">Edit</button>
+              <button class="btn-danger" onclick="deleteVideoCollectionItem('${id}')">Delete</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    // 3. Maintenance & Update
+    window.updatePopupPreview = function() {
+      const enabled = document.getElementById("maintEnabledSelect").value === "true";
+      const title = document.getElementById("maintTitleInput").value.trim() || "MAINTENANCE & UPDATE";
+      const reason = document.getElementById("maintReasonInput").value.trim() || "System is currently under maintenance or update. Please wait until admin turns it off.";
+      const link = document.getElementById("maintUpdateUrlInput").value.trim();
+
+      const badge = document.getElementById("maintBadge");
+      badge.textContent = enabled ? "ACTIVE (LOCKED)" : "OFF";
+      badge.className = enabled ? "badge-warn" : "badge-ok";
+
+      document.getElementById("prevMaintTitle").textContent = title;
+      document.getElementById("prevMaintReason").textContent = reason;
+
+      const linkBtn = document.getElementById("prevMaintLinkBtn");
+      if (link) {
+        let clean = link;
+        if (!clean.startsWith("http://") && !clean.startsWith("https://")) {
+          clean = "https://" + clean;
+        }
+        linkBtn.href = clean;
+        linkBtn.target = "_blank";
+        linkBtn.style.display = "inline-block";
+        linkBtn.textContent = "UPDATE NOW";
+      } else {
+        linkBtn.href = "javascript:void(0)";
+        linkBtn.removeAttribute("target");
+        linkBtn.style.display = "none";
+      }
+    };
+
+    window.saveMaintenanceConfig = function() {
+      const enabled = document.getElementById("maintEnabledSelect").value === "true";
+      const title = document.getElementById("maintTitleInput").value.trim() || "MAINTENANCE & UPDATE";
+      const reason = document.getElementById("maintReasonInput").value.trim() || "System is currently under maintenance or update. Please wait until admin turns it off.";
+      const updateUrl = document.getElementById("maintUpdateUrlInput").value.trim();
+
+      askConfirmation(
+        "Save Maintenance / Update?",
+        enabled
+          ? "This will lock users in the app with the maintenance/update popup until turned OFF. Continue?"
+          : "Turn OFF the maintenance/update popup and allow normal app access?",
+        () => {
+          const payload = {
+            enabled,
+            active: enabled,
+            title,
+            reason,
+            message: reason,
+            updateUrl,
+            link: updateUrl,
+            updatedAt: Date.now()
+          };
+
+          Promise.all([
+            set(ref(db, "ZEROX/maintenance"), payload),
+            set(ref(db, "ZEROX/update"), payload)
+          ]).then(() => {
+            showToast(enabled ? "Permanent Update/Maintenance ON" : "Update/Maintenance OFF");
+          }).catch(err => showToast("Error: " + err.message));
+        }
+      );
+    };
+
+    window.turnOffMaintenanceNow = function() {
+      document.getElementById("maintEnabledSelect").value = "false";
+      updatePopupPreview();
+      saveMaintenanceConfig();
+    };
+
+    // 4. Unlimited Buttons / Switches (With Category Selection)
+    window.setSwitchModeType = function(type) {
+      const mode = (type === "MOD_FILE") ? "MOD_FILE" : "NORMAL";
+      document.getElementById("swModeTypeInput").value = mode;
+
+      const btnPaste = document.getElementById("btnTypePaste");
+      const btnMod = document.getElementById("btnTypeMod");
+      const pasteBox = document.getElementById("pasteFieldsBox");
+      const modBox = document.getElementById("modFieldsBox");
+
+      if (mode === "MOD_FILE") {
+        btnMod.classList.add("active");
+        btnPaste.classList.remove("active");
+        pasteBox.style.display = "none";
+        modBox.style.display = "block";
+      } else {
+        btnPaste.classList.add("active");
+        btnMod.classList.remove("active");
+        pasteBox.style.display = "block";
+        modBox.style.display = "none";
+      }
+    };
+
+    window.resetSwitchForm = function(showMsg = false) {
+      editingSwitchId = "";
+      document.getElementById("switchFormModeLabel").textContent = "Add New Button (ZEROX/switches)";
+      document.getElementById("saveSwitchBtn").textContent = "ADD BUTTON TO FIREBASE";
+      document.getElementById("swCategorySelect").value = "cat1";
+      document.getElementById("swIdInput").value = "";
+      document.getElementById("swTitleInput").value = "";
+      document.getElementById("swSubInput").value = "";
+      document.getElementById("swFileNameInput").value = "";
+      document.getElementById("swRawUrlInput").value = "";
+      document.getElementById("swTargetPathInput").value = "";
+      document.getElementById("swSearchValInput").value = "";
+      document.getElementById("swReplaceValInput").value = "";
+      setSwitchModeType("NORMAL");
+      if (showMsg) showToast("Form cleared for new button");
+    };
+
+    window.saveSwitchItem = function() {
+      const categorySlotVal = document.getElementById("swCategorySelect").value === "cat2" ? "cat2" : "cat1";
+      const catLabel = categorySlotVal === "cat2" ? cat2Name : cat1Name;
+      const modeType = document.getElementById("swModeTypeInput").value || "NORMAL";
+      const rawId = document.getElementById("swIdInput").value.trim();
+      const title = document.getElementById("swTitleInput").value.trim();
+      const subtitle = document.getElementById("swSubInput").value.trim() || (modeType === "MOD_FILE" ? "MOD FILE" : "ROOT MODULE");
+      const fileName = document.getElementById("swFileNameInput").value.trim();
+      const targetPath = document.getElementById("swTargetPathInput").value.trim();
+      const rawUrl = document.getElementById("swRawUrlInput").value.trim();
+      const searchValue = document.getElementById("swSearchValInput").value;
+      const replaceValue = document.getElementById("swReplaceValInput").value;
+
+      if (!title) {
+        showToast("Enter Button Title");
+        return;
+      }
+      if (!targetPath) {
+        showToast("Enter Root Directory / Target Path");
+        return;
+      }
+      if (modeType === "NORMAL" && !rawUrl) {
+        showToast("Enter Raw File Download URL");
+        return;
+      }
+      if (modeType === "MOD_FILE") {
+        if (!fileName) {
+          showToast("Enter Target File Name for Mod File");
+          return;
+        }
+        if (!searchValue || !searchValue.trim()) {
+          showToast("Enter Search Value for Mod File");
+          return;
+        }
+      }
+
+      const wasEditing = Boolean(editingSwitchId);
+      const generatedId = "btn_" + Date.now() + "_" + Math.floor(Math.random() * 1000);
+      const switchId = sanitizePath(editingSwitchId || rawId || generatedId);
+
+      askConfirmation(
+        wasEditing ? "Update Switch Button?" : "Add Switch Button?",
+        `${wasEditing ? "Update" : "Save"} "${title}" under category "${catLabel}"?`,
+        () => {
+          set(ref(db, "ZEROX/switches/" + switchId), {
+            id: switchId,
+            category: categorySlotVal,
+            categoryName: catLabel,
+            modeType,
+            title,
+            subtitle,
+            fileName,
+            targetPath,
+            rawUrl: modeType === "NORMAL" ? rawUrl : "",
+            searchValue: modeType === "MOD_FILE" ? searchValue : "",
+            replaceValue: modeType === "MOD_FILE" ? replaceValue : "",
+            updatedAt: Date.now()
+          }).then(() => {
+            resetSwitchForm(false);
+            showToast(wasEditing ? "Button updated: " + title : `Added to ${catLabel}: ${title}`);
+          }).catch(err => showToast("Error: " + err.message));
+        }
+      );
+    };
+
+    window.deleteSwitchItem = function(switchId) {
+      askConfirmation(
+        "Delete Switch Button?",
+        `Are you sure you want to permanently remove "${switchId}" from ZEROX/switches?`,
+        () => {
+          if (editingSwitchId === switchId) {
+            resetSwitchForm(false);
+          }
+          remove(ref(db, "ZEROX/switches/" + switchId))
+            .then(() => showToast("Button deleted"))
+            .catch(err => showToast("Error: " + err.message));
+        },
+        "DELETE CONFIRMATION"
+      );
+    };
+
+    window.editSwitchItem = function(switchId) {
+      const sw = switchesCache[switchId];
+      if (!sw) return;
+      editingSwitchId = switchId;
+      const mType = (sw.modeType === "MOD_FILE") ? "MOD_FILE" : "NORMAL";
+      setSwitchModeType(mType);
+
+      const slot = normalizeCategorySlot(sw.category || sw.categorySlot);
+      document.getElementById("swCategorySelect").value = slot === "CAT_2" ? "cat2" : "cat1";
+
+      document.getElementById("switchFormModeLabel").textContent = "Editing: " + (sw.title || switchId);
+      document.getElementById("saveSwitchBtn").textContent = "UPDATE BUTTON";
+      document.getElementById("swIdInput").value = sw.id || switchId;
+      document.getElementById("swTitleInput").value = sw.title || "";
+      document.getElementById("swSubInput").value = sw.subtitle || "";
+      document.getElementById("swFileNameInput").value = sw.fileName || "";
+      document.getElementById("swTargetPathInput").value = sw.targetPath || "";
+      document.getElementById("swRawUrlInput").value = sw.rawUrl || "";
+      document.getElementById("swSearchValInput").value = sw.searchValue || "";
+      document.getElementById("swReplaceValInput").value = sw.replaceValue || "";
+      showToast("Editing button: " + (sw.title || switchId));
+    };
+
+    window.renderSwitchesList = function() {
+      const box = document.getElementById("switchesListBox");
+      const countLabel = document.getElementById("switchCountLabel");
+      const filterMode = document.getElementById("filterModeSelect").value || "ALL";
+
+      const entries = Object.entries(switchesCache || {}).filter(([, sw]) => {
+        const m = (sw.modeType === "MOD_FILE") ? "MOD_FILE" : "NORMAL";
+        const slot = normalizeCategorySlot(sw.category || sw.categorySlot);
+        if (filterMode === "ALL") return true;
+        if (filterMode === "CAT_1" || filterMode === "CAT_2") return slot === filterMode;
+        return m === filterMode;
+      });
+
+      countLabel.textContent = String(entries.length);
+      if (!entries.length) {
+        box.innerHTML = `<div class="item-meta">No buttons found for this selection.</div>`;
+        return;
+      }
+
+      box.innerHTML = entries.map(([id, sw]) => {
+        const isMod = sw.modeType === "MOD_FILE";
+        const slot = normalizeCategorySlot(sw.category || sw.categorySlot);
+        const catDisplay = getCategoryDisplayName(slot);
+        const detailsHtml = isMod
+          ? `File: <strong>${sw.fileName || "Not Set"}</strong> • Path: ${sw.targetPath || "Not Set"}<br/>
+             Search: <strong>${sw.searchValue || ""}</strong> → Replace: <strong>${sw.replaceValue || ""}</strong>`
+          : `Sub: ${sw.subtitle || "ROOT MODULE"} • File: ${sw.fileName || "Auto"}<br/>
+             Raw URL: ${sw.rawUrl || "Not Set"}<br/>
+             Root Path: ${sw.targetPath || "Not Set"}`;
+
+        return `
+          <div class="item-box">
+            <div class="item-top">
+              <span class="item-title">${sw.title || id}</span>
+              <div class="badge-group">
+                <span class="badge-slot">${catDisplay}</span>
+                <span class="${isMod ? "badge-ok" : "badge-cat"}">${isMod ? "MOD FILE" : "PASTE FILE"}</span>
+              </div>
+            </div>
+            <div class="item-meta">${detailsHtml}</div>
+            <div class="item-actions">
+              <button class="btn-secondary" onclick="editSwitchItem('${id}')">Edit</button>
+              <button class="btn-danger" onclick="deleteSwitchItem('${id}')">Delete</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    };
+
+    // 5. Keys & Limits
+    window.saveKeyConfig = function() {
+      const rawKey = document.getElementById("keyCodeInput").value.trim();
+      const password = document.getElementById("keyPassInput").value.trim();
+      if (!rawKey || !password) {
+        showToast("Enter Key and Password");
+        return;
+      }
+
+      const safeKey = sanitizePath(rawKey);
+      const maxDevices = Math.max(1, parseInt(document.getElementById("keyMaxDevicesInput").value || "1", 10));
+      const maxTotalUsers = Math.max(1, parseInt(document.getElementById("keyMaxTotalInput").value || "1", 10));
+      const maxPerDevice = Math.max(1, parseInt(document.getElementById("keyMaxPerDevInput").value || "1", 10));
+
+      const d = Math.max(0, parseInt(document.getElementById("keyDaysInput").value || "0", 10));
+      const h = Math.max(0, parseInt(document.getElementById("keyHoursInput").value || "0", 10));
+      const m = Math.max(0, parseInt(document.getElementById("keyMinsInput").value || "0", 10));
+      const s = Math.max(0, parseInt(document.getElementById("keySecsInput").value || "0", 10));
+
+      let durationMs = ((d * 86400) + (h * 3600) + (m * 60) + s) * 1000;
+      if (durationMs <= 0) durationMs = 3600 * 1000;
+      const expiresAt = Date.now() + durationMs;
+
+      askConfirmation(
+        "Save Key & Limits?",
+        `Save key "${rawKey}" with ${maxDevices} max devices and ${d}d ${h}h ${m}m ${s}s validity?`,
+        () => {
+          set(ref(db, "ZEROX/keys/" + safeKey), {
+            key: rawKey,
+            password,
+            maxDevices,
+            maxTotalUsers,
+            maxPerDevice,
+            usedCount: 0,
+            expiresAt,
+            createdAt: Date.now()
+          }).then(() => showToast("Key saved: " + safeKey))
+            .catch(err => showToast("Error: " + err.message));
+        }
+      );
+    };
+
+    window.deleteKeyItem = function(keyId) {
+      askConfirmation(
+        "Delete Key?",
+        `Remove key "${keyId}" from ZEROX/keys? Users with this key will no longer be able to log in.`,
+        () => {
+          remove(ref(db, "ZEROX/keys/" + keyId))
+            .then(() => showToast("Key deleted"))
+            .catch(err => showToast("Error: " + err.message));
+        },
+        "DELETE CONFIRMATION"
+      );
+    };
+
+    window.fillKeyForm = function(id, obj) {
+      document.getElementById("keyCodeInput").value = obj.key || id;
+      document.getElementById("keyPassInput").value = obj.password || "";
+      document.getElementById("keyMaxDevicesInput").value = obj.maxDevices || 1;
+      document.getElementById("keyMaxTotalInput").value = obj.maxTotalUsers || 1;
+      document.getElementById("keyMaxPerDevInput").value = obj.maxPerDevice || 1;
+      showToast("Loaded key into form");
+    };
+
+    // 6. Offline Bypass OBB Targets
+    window.saveBypassTargets = function() {
+      const list = [];
+      if (document.getElementById("bpFfIndia").checked) list.push("ff_india");
+      if (document.getElementById("bpFf").checked) list.push("ff");
+      if (document.getElementById("bpFfMax").checked) list.push("ff_max");
+
+      const customRaw = document.getElementById("bpCustomInput").value.trim();
+      if (customRaw) {
+        customRaw.split(",").forEach(part => {
+          const clean = part.trim();
+          if (clean) list.push(clean);
+        });
+      }
+
+      askConfirmation(
+        "Save Bypass Targets?",
+        `Save ${list.length} offline bypass target(s) to ZEROX/bypass?`,
+        () => {
+          set(ref(db, "ZEROX/bypass"), list)
+            .then(() => showToast("Offline bypass targets saved"))
+            .catch(err => showToast("Error: " + err.message));
+        }
+      );
+    };
+
+    syncCategoryLabelsUI();
+    updateMixedColorPreview();
+    updatePopupPreview();
+    renderVideoCollectionList();
+    updateDashboardCounters();
+  </script>
+</body>
+</html>
