@@ -1,0 +1,33 @@
+const holoMaterial = new THREE.ShaderMaterial({
+  transparent: true,
+  blending: THREE.AdditiveBlending,
+  depthWrite: false,
+  uniforms: {
+    uTime: { value: 0 },
+    uColor: { value: new THREE.Color(0x00f0ff) }
+  },
+  vertexShader: `    varying vec3 vNormal;
+    varying vec3 vPosition;
+    void main() {
+      vNormal = normalize(normalMatrix * normal);
+      vPosition = (modelMatrix * vec4(position, 1.0)).xyz;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: `
+    uniform float uTime;
+    uniform vec3 uColor;
+    varying vec3 vNormal;
+    varying vec3 vPosition;
+    void main() {
+      // Scanlines
+      float stripes = sin((vPosition.y - uTime * 0.5) * 40.0) * 0.5 + 0.5;
+      stripes = pow(stripes, 3.0);
+      // Fresnel edge glow
+      vec3 viewDir = normalize(cameraPosition - vPosition);
+      float fresnel = pow(1.0 - abs(dot(viewDir, vNormal)), 2.5);
+      float alpha = clamp(stripes * fresnel + fresnel * 0.6, 0.0, 1.0);
+      gl_FragColor = vec4(uColor, alpha);
+    }
+  `
+});
