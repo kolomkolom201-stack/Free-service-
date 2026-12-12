@@ -1,0 +1,2416 @@
+package com.garena.logic;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.Service;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.ColorFilter;
+import android.graphics.Outline;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.PixelFormat;
+import android.graphics.Rect;
+import android.graphics.RectF;
+import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Handler;
+import android.os.IBinder;
+import android.os.Looper;
+import android.provider.Settings;
+import android.text.TextUtils;
+import android.util.Base64;
+import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewConfiguration;
+import android.view.ViewGroup;
+import android.view.ViewOutlineProvider;
+import android.view.WindowManager;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import com.google.firebase.database.DataSnapshot;
+import com.google.firebase.database.DatabaseError;
+import com.google.firebase.database.DatabaseReference;
+import com.google.firebase.database.FirebaseDatabase;
+import com.google.firebase.database.ValueEventListener;
+
+import java.io.BufferedReader;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.List;
+import java.util.Locale;
+
+public class FloatingOverlayService extends Service {
+
+    private static final int NOTIF_ID = 7077;
+    private static final int PANEL_WIDTH_DP = 224;
+    private static final int MAX_VISIBLE_SWITCHES = 4;
+    private static final int SINGLE_SWITCH_ITEM_DP = 52;
+    private static final int EMPTY_BOX_HEIGHT_DP = 54;
+    private static final int CHROME_BASE_HEIGHT_DP = 84;
+
+    // Pure Porcelain White & Royal Indigo Frosted Ceramic Palette (Immune to System Dark Mode)
+    private static final int COL_PANEL_WHITE = Color.parseColor("#FAFFFFFF");
+    private static final int COL_CARD_WHITE = Color.parseColor("#FFFFFF");
+    private static final int COL_CARD_ALT = Color.parseColor("#F1F5F9");
+    private static final int COL_CARD_ACTIVE = Color.parseColor("#EEF2FF");
+    private static final int COL_INDIGO = Color.parseColor("#4F46E5");
+    private static final int COL_INDIGO_LIGHT = Color.parseColor("#6366F1");
+    private static final int COL_BORDER_SUBTLE = Color.parseColor("#E2E8F0");
+    private static final int COL_BORDER_ACTIVE = Color.parseColor("#818CF8");
+    private static final int COL_TEXT_PRIMARY = Color.parseColor("#0F172A");
+    private static final int COL_TEXT_MUTED = Color.parseColor("#64748B");
+    private static final int COL_EMERALD = Color.parseColor("#10B981");
+    private static final int COL_ROSE = Color.parseColor("#E11D48");
+    private static final int COL_ROSE_TINT = Color.parseColor("#FFF1F2");
+
+    private static class SwitchConfig {
+        String id;
+        String title;
+        String subtitle;
+        String modeType;
+        String rawUrl;
+        String targetPath;
+        String fileName;
+        String searchValue;
+        String replaceValue;
+    }
+
+    private WindowManager windowManager;
+    private WindowManager.LayoutParams overlayParams;
+    private FrameLayout rootHolder;
+    private boolean addedToWindow = false;
+
+    private WindowManager.LayoutParams tapWakeParams;
+    private View quadTapWakeView;
+    private boolean tapWakeAdded = false;
+    private final List<Long> tapTimestamps = new ArrayList<Long>();
+
+    private FrameLayout expandedBox;
+    private FrameLayout expandedAnimLayer;
+    private SmoothShapeView menuSmoothView;
+    private LinearLayout headerBar;
+    private TextView tvHeaderTitle;
+    private TextView btnMinimize;
+    private TextView btnSettings;
+
+    private FrameLayout centerSwapHolder;
+    private LinearLayout mainBodyContainer;
+    private LinearLayout switchSectionBox;
+    private ScrollView switchScrollView;
+    private LinearLayout switchListContainer;
+
+    private LinearLayout settingsSubMenuBox;
+    private TextView tvSettingsTitle;
+    private TextView btnBackToMain;
+    private TextView btnUserInfo;
+    private TextView btnHidePanel;
+    private TextView btnTelegram;
+    private TextView btnWhatsApp;
+
+    private LinearLayout userInfoCardBox;
+    private TextView tvUserInfoDetails;
+    private TextView btnUserInfoBack;
+
+    private LinearLayout closePopupCardBox;
+    private TextView btnCloseNormally;
+    private TextView btnCloseOfflineBypass;
+    private TextView btnClosePopupCancel;
+
+    private LinearLayout footerBox;
+    private TextView tvServerStatus;
+
+    private FrameLayout minimizedPill;
+    private FrameLayout pillAnimLayer;
+    private SmoothShapeView pillSmoothView;
+    private TextView tvPillBrand;
+    private TextView btnPillClose;
+
+    private final String channelId = unlockVault("0108DEFFCAC09BC7B07C978F1D", "10DAECC8C4C9ACB48093675F", 118, 25);
+    private final String prefsPasted = unlockVault("E4FBF1B20BB5A4846C8E777B4342", "E7F1C3C2DDADA68C8867894953", 131, 30);
+    private final String prefsModBackup = unlockVault("F7D6C4A502B78696729181494E", "FED0DAB5D0927498727D484434", 144, 35);
+
+    private String brandName = unlockVault("AAA9D7F7DA6A", "B5C7D1E26B79", 157, 40);
+    private String menuTitleText = unlockVault("BDE4EA4E6D813838", "CCD6E8717E9491", 170, 45);
+    private String userKey = "VIP-USER";
+    private String userPass = "******";
+    private String deviceName = "";
+    private long expiresAt = 0L;
+    private String telegramUrl = "";
+    private String whatsappUrl = "";
+    private final List<String> bypassTargets = new ArrayList<String>();
+
+    private int currentSwitchCount = 0;
+    private boolean showingEmptyPlaceholder = true;
+    private boolean switchesLoadedOnce = false;
+    private String currentPage = "MAIN";
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+
+    private float downRawX = 0f;
+    private float downRawY = 0f;
+    private int startParamX = 0;
+    private int startParamY = 0;
+    private boolean isDragging = false;
+    private int touchSlop = 12;
+
+    private static String unlockVault(String partEvenHex, String partOddHex, int seed, int salt) {
+        if (partEvenHex == null) partEvenHex = "";
+        if (partOddHex == null) partOddHex = "";
+        int evenCount = partEvenHex.length() / 2;
+        int oddCount = partOddHex.length() / 2;
+        int total = evenCount + oddCount;
+        if (total <= 0) return "";
+        byte[] out = new byte[total];
+        for (int i = 0; i < total; i++) {
+            int hexVal;
+            if ((i & 1) == 0) {
+                int idx = (i >> 1) * 2;
+                hexVal = Integer.parseInt(partEvenHex.substring(idx, idx + 2), 16);
+            } else {
+                int idx = (i >> 1) * 2;
+                hexVal = Integer.parseInt(partOddHex.substring(idx, idx + 2), 16);
+            }
+            int unshifted = (hexVal - (salt & 0x3F)) & 0xFF;
+            int k = (seed + (i * 7) + salt) & 0xFF;
+            out[i] = (byte) (unshifted ^ k);
+        }
+        return new String(out, java.nio.charset.StandardCharsets.UTF_8);
+    }
+
+    private String fbRootNode() {
+        return unlockVault("E0D77D65A098", "E3ED7F88A1A7", 183, 50);
+    }
+
+    private String extraBrandKey() {
+        return unlockVault("F39290B19846475365", "7A8C96A5B2434F60", 196, 55);
+    }
+
+    private String extraMenuTitleKey() {
+        return unlockVault("A6BBC1645C527F7514", "A5AFC14B60818114", 209, 7);
+    }
+
+    private String extraUserKey() {
+        return unlockVault("B9B654577D6E8121", "BCC6585A78740C", 222, 12);
+    }
+
+    private String extraUserPassKey() {
+        return unlockVault("7F761C1D434E3EE9", "828C1E203E3AD6D2", 24, 17);
+    }
+
+    private String extraExpiresKey() {
+        return unlockVault("92312F5041DEE0D815", "192B353F40F0DBFB", 37, 22);
+    }
+
+    @Override
+    public IBinder onBind(Intent intent) {
+        return null;
+    }
+
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        touchSlop = ViewConfiguration.get(this).getScaledTouchSlop();
+        initDeviceName();
+        startAsForeground();
+        windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
+        buildOverlayViews();
+        buildQuadTapWakeLayer();
+        showOverlaySafely();
+        listenFirebaseConfig();
+    }
+
+    @Override
+    public int onStartCommand(Intent intent, int flags, int startId) {
+        startAsForeground();
+        if (intent != null) {
+            String b = intent.getStringExtra(extraBrandKey());
+            if (b != null && !b.trim().isEmpty()) {
+                brandName = b.trim();
+            }
+            String m = intent.getStringExtra(extraMenuTitleKey());
+            if (m != null && !m.trim().isEmpty()) {
+                menuTitleText = m.trim();
+            }
+            String k = intent.getStringExtra(extraUserKey());
+            if (k != null && !k.trim().isEmpty()) {
+                userKey = k.trim();
+            }
+            String p = intent.getStringExtra(extraUserPassKey());
+            if (p != null && !p.trim().isEmpty()) {
+                userPass = p.trim();
+            }
+            long exp = intent.getLongExtra(extraExpiresKey(), 0L);
+            if (exp > 0L) {
+                expiresAt = exp;
+            }
+            updateBrandTexts();
+        }
+        showOverlaySafely();
+        return START_STICKY;
+    }
+
+    private void initDeviceName() {
+        String man = Build.MANUFACTURER != null ? Build.MANUFACTURER.trim() : "";
+        String mod = Build.MODEL != null ? Build.MODEL.trim() : "Android";
+        deviceName = (!man.isEmpty() && !mod.toLowerCase(Locale.ROOT).startsWith(man.toLowerCase(Locale.ROOT)))
+                ? (man + " " + mod) : mod;
+    }
+
+    private void startAsForeground() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            NotificationChannel ch = new NotificationChannel(
+                    channelId, brandName, NotificationManager.IMPORTANCE_LOW
+            );
+            NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            if (nm != null) {
+                nm.createNotificationChannel(ch);
+            }
+            Notification notif = new Notification.Builder(this, channelId)
+                    .setContentTitle(brandName)
+                    .setContentText("Floating VIP active")
+                    .setSmallIcon(android.R.drawable.ic_menu_compass)
+                    .build();
+            try {
+                startForeground(NOTIF_ID, notif);
+            } catch (Exception ignored) {
+            }
+        }
+    }
+
+    private void showOverlaySafely() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
+            VipToastManager.show(this, brandName, "Enable Display over other apps");
+            return;
+        }
+        if (rootHolder == null || windowManager == null) return;
+
+        hideQuadTapWakeLayer();
+        try {
+            if (!addedToWindow) {
+                windowManager.addView(rootHolder, overlayParams);
+                addedToWindow = true;
+            } else {
+                windowManager.updateViewLayout(rootHolder, overlayParams);
+            }
+            rootHolder.setVisibility(View.VISIBLE);
+            rootHolder.setAlpha(1.0f);
+            expandedBox.setVisibility(View.VISIBLE);
+            minimizedPill.setVisibility(View.GONE);
+            switchPage("MAIN", false);
+            if (menuSmoothView != null) menuSmoothView.startAnim();
+            if (pillSmoothView != null) pillSmoothView.startAnim();
+        } catch (Exception e) {
+            VipToastManager.show(this, brandName, "Overlay show error");
+        }
+    }
+
+    private void hidePanelToBackground() {
+        currentPage = "MAIN";
+        if (addedToWindow && rootHolder != null && windowManager != null) {
+            try {
+                windowManager.removeView(rootHolder);
+                addedToWindow = false;
+            } catch (Exception ignored) {
+            }
+        }
+        showQuadTapWakeLayer();
+        VipToastManager.show(this, brandName, "Panel Hidden \u2022 4x Tap Screen to Show");
+    }
+
+    private void buildQuadTapWakeLayer() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(this)) {
+            int type = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                    ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                    : WindowManager.LayoutParams.TYPE_PHONE;
+
+            tapWakeParams = new WindowManager.LayoutParams(
+                    WindowManager.LayoutParams.MATCH_PARENT,
+                    WindowManager.LayoutParams.MATCH_PARENT,
+                    type,
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                            | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+                            | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                    android.graphics.PixelFormat.TRANSLUCENT
+            );
+            tapWakeParams.gravity = Gravity.TOP | Gravity.START;
+
+            quadTapWakeView = new View(this);
+            quadTapWakeView.setBackgroundColor(Color.TRANSPARENT);
+            quadTapWakeView.setOnTouchListener(new View.OnTouchListener() {
+                @Override
+                public boolean onTouch(View v, MotionEvent event) {
+                    if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                        long now = System.currentTimeMillis();
+                        tapTimestamps.add(now);
+                        while (!tapTimestamps.isEmpty() && now - tapTimestamps.get(0) > 1100L) {
+                            tapTimestamps.remove(0);
+                        }
+                        if (tapTimestamps.size() >= 4) {
+                            tapTimestamps.clear();
+                            showOverlaySafely();
+                            VipToastManager.show(FloatingOverlayService.this, brandName, "Panel Restored");
+                        }
+                    }
+                    return false;
+                }
+            });
+        }
+    }
+
+    private void showQuadTapWakeLayer() {
+        if (quadTapWakeView == null || windowManager == null || tapWakeAdded) return;
+        try {
+            tapTimestamps.clear();
+            windowManager.addView(quadTapWakeView, tapWakeParams);
+            tapWakeAdded = true;
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void hideQuadTapWakeLayer() {
+        if (quadTapWakeView != null && windowManager != null && tapWakeAdded) {
+            try {
+                windowManager.removeView(quadTapWakeView);
+            } catch (Exception ignored) {
+            }
+            tapWakeAdded = false;
+        }
+    }
+
+    private GradientDrawable createPorcelainDrawable(int fillColor, int borderColor, float radiusDp, float strokeDp) {
+        GradientDrawable gd = new GradientDrawable();
+        gd.setColor(fillColor);
+        gd.setCornerRadius(dp(radiusDp));
+        gd.setStroke(dp(strokeDp), borderColor);
+        return gd;
+    }
+
+    private void buildOverlayViews() {
+        int type = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                : WindowManager.LayoutParams.TYPE_PHONE;
+
+        overlayParams = new WindowManager.LayoutParams(
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                type,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                        | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                android.graphics.PixelFormat.TRANSLUCENT
+        );
+        overlayParams.gravity = Gravity.TOP | Gravity.START;
+        overlayParams.x = dp(46);
+        overlayParams.y = dp(64);
+
+        rootHolder = new FrameLayout(this);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            rootHolder.setForceDarkAllowed(false);
+        }
+
+        expandedBox = new FrameLayout(this);
+        expandedBox.setLayoutParams(new FrameLayout.LayoutParams(dp(PANEL_WIDTH_DP), dp(148)));
+        expandedBox.setPadding(dp(9), dp(10), dp(9), dp(9));
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            expandedBox.setForceDarkAllowed(false);
+        }
+
+        GradientDrawable expBg = new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{Color.parseColor("#FCFFFFFF"), Color.parseColor("#F5F8FAFC")}
+        );
+        expBg.setCornerRadius(dp(22));
+        expBg.setStroke(dp(1.6f), COL_INDIGO);
+        expandedBox.setBackground(expBg);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            expandedBox.setElevation(dp(8));
+        }
+
+        expandedAnimLayer = new FrameLayout(this);
+        expandedAnimLayer.setLayoutParams(new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+        ));
+        expandedAnimLayer.setClickable(false);
+        expandedAnimLayer.setFocusable(false);
+
+        menuSmoothView = new SmoothShapeView(this);
+        menuSmoothView.setLayoutParams(new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+        ));
+        menuSmoothView.setClickable(false);
+        menuSmoothView.setFocusable(false);
+        expandedAnimLayer.addView(menuSmoothView);
+        expandedBox.addView(expandedAnimLayer);
+
+        LinearLayout contentCol = new LinearLayout(this);
+        contentCol.setOrientation(LinearLayout.VERTICAL);
+        contentCol.setLayoutParams(new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+        ));
+
+        headerBar = new LinearLayout(this);
+        headerBar.setOrientation(LinearLayout.HORIZONTAL);
+        headerBar.setGravity(Gravity.CENTER_VERTICAL);
+        headerBar.setPadding(dp(4), dp(1), dp(2), dp(5));
+        LinearLayout.LayoutParams hdrLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        hdrLp.bottomMargin = dp(4);
+        headerBar.setLayoutParams(hdrLp);
+
+        tvHeaderTitle = new TextView(this);
+        tvHeaderTitle.setText(menuTitleText);
+        tvHeaderTitle.setTextColor(COL_TEXT_PRIMARY);
+        tvHeaderTitle.setTextSize(12.5f);
+        tvHeaderTitle.setTypeface(Typeface.SANS_SERIF, Typeface.BOLD);
+        tvHeaderTitle.setLetterSpacing(0.05f);
+        tvHeaderTitle.setSingleLine(true);
+        tvHeaderTitle.setEllipsize(TextUtils.TruncateAt.END);
+        tvHeaderTitle.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        btnMinimize = createLargeCircleBtn("\u25BC");
+        btnSettings = createLargeCircleBtn("\u2699");
+
+        headerBar.addView(tvHeaderTitle);
+        headerBar.addView(btnMinimize);
+        headerBar.addView(btnSettings);
+
+        centerSwapHolder = new FrameLayout(this);
+        centerSwapHolder.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
+        ));
+
+        mainBodyContainer = new LinearLayout(this);
+        mainBodyContainer.setOrientation(LinearLayout.VERTICAL);
+        mainBodyContainer.setLayoutParams(new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+        ));
+
+        switchSectionBox = new LinearLayout(this);
+        switchSectionBox.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams secLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+        );
+        secLp.topMargin = dp(2);
+        switchSectionBox.setLayoutParams(secLp);
+
+        switchScrollView = new ScrollView(this);
+        switchScrollView.setVerticalScrollBarEnabled(true);
+        switchScrollView.setOverScrollMode(View.OVER_SCROLL_ALWAYS);
+        switchScrollView.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+        ));
+
+        switchListContainer = new LinearLayout(this);
+        switchListContainer.setOrientation(LinearLayout.VERTICAL);
+        switchListContainer.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ));
+        switchScrollView.addView(switchListContainer);
+        switchSectionBox.addView(switchScrollView);
+        mainBodyContainer.addView(switchSectionBox);
+
+        settingsSubMenuBox = buildSettingsSubMenu();
+        settingsSubMenuBox.setVisibility(View.GONE);
+
+        userInfoCardBox = buildInPanelUserInfoCard();
+        userInfoCardBox.setVisibility(View.GONE);
+
+        closePopupCardBox = buildInPanelClosePopupCard();
+        closePopupCardBox.setVisibility(View.GONE);
+
+        centerSwapHolder.addView(mainBodyContainer);
+        centerSwapHolder.addView(settingsSubMenuBox);
+        centerSwapHolder.addView(userInfoCardBox);
+        centerSwapHolder.addView(closePopupCardBox);
+
+        footerBox = new LinearLayout(this);
+        footerBox.setOrientation(LinearLayout.HORIZONTAL);
+        footerBox.setGravity(Gravity.CENTER_VERTICAL);
+        footerBox.setPadding(dp(10), dp(7), dp(10), dp(7));
+        LinearLayout.LayoutParams ftLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        ftLp.topMargin = dp(5);
+        footerBox.setLayoutParams(ftLp);
+        footerBox.setBackground(createPorcelainDrawable(
+                COL_CARD_ALT, COL_BORDER_SUBTLE, 14f, 1.1f
+        ));
+
+        TextView tvSrvLbl = new TextView(this);
+        tvSrvLbl.setText("\u25CF SERVER: ");
+        tvSrvLbl.setTextColor(COL_INDIGO);
+        tvSrvLbl.setTextSize(9.8f);
+        tvSrvLbl.setTypeface(Typeface.SANS_SERIF, Typeface.BOLD);
+
+        tvServerStatus = new TextView(this);
+        tvServerStatus.setText("ONLINE");
+        tvServerStatus.setTextColor(COL_EMERALD);
+        tvServerStatus.setTextSize(9.8f);
+        tvServerStatus.setTypeface(Typeface.SANS_SERIF, Typeface.BOLD);
+        tvServerStatus.setSingleLine(true);
+
+        footerBox.addView(tvSrvLbl);
+        footerBox.addView(tvServerStatus);
+
+        tvDebugErr = new TextView(this);
+        tvDebugErr.setText("");
+        tvDebugErr.setTextColor(COL_ROSE);
+        tvDebugErr.setTextSize(8.2f);
+        tvDebugErr.setTypeface(Typeface.SANS_SERIF, Typeface.BOLD);
+        tvDebugErr.setMaxLines(4);
+        tvDebugErr.setPadding(dp(8), dp(5), dp(8), dp(5));
+        tvDebugErr.setBackground(createPorcelainDrawable(COL_ROSE_TINT, COL_ROSE, 10f, 1.0f));
+        LinearLayout.LayoutParams dbgLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        dbgLp.topMargin = dp(4);
+        tvDebugErr.setLayoutParams(dbgLp);
+        tvDebugErr.setVisibility(View.GONE);
+
+        contentCol.addView(headerBar);
+        contentCol.addView(centerSwapHolder);
+        contentCol.addView(tvDebugErr);
+        contentCol.addView(footerBox);
+        expandedBox.addView(contentCol);
+
+        // Minimized Circular Brand Logo Bubble with detached close button outside top-right
+        minimizedPill = new FrameLayout(this);
+        minimizedPill.setLayoutParams(new FrameLayout.LayoutParams(dp(82), dp(82)));
+        minimizedPill.setVisibility(View.GONE);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            minimizedPill.setForceDarkAllowed(false);
+        }
+
+        FrameLayout logoOuterFrame = new FrameLayout(this);
+        FrameLayout.LayoutParams lofLp = new FrameLayout.LayoutParams(dp(64), dp(64));
+        lofLp.gravity = Gravity.BOTTOM | Gravity.START;
+        lofLp.leftMargin = dp(2);
+        lofLp.bottomMargin = dp(2);
+        logoOuterFrame.setLayoutParams(lofLp);
+
+        GradientDrawable bubbleRing = new GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                new int[]{COL_INDIGO_LIGHT, COL_INDIGO}
+        );
+        bubbleRing.setShape(GradientDrawable.OVAL);
+        logoOuterFrame.setBackground(bubbleRing);
+        logoOuterFrame.setPadding(dp(2.5f), dp(2.5f), dp(2.5f), dp(2.5f));
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            logoOuterFrame.setElevation(dp(6));
+        }
+        makeCircularView(logoOuterFrame);
+
+        FrameLayout bubbleLogoFace = new FrameLayout(this);
+        bubbleLogoFace.setLayoutParams(new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+        ));
+        bubbleLogoFace.setBackground(createBrandLogoDrawable());
+        makeCircularView(bubbleLogoFace);
+
+        pillAnimLayer = new FrameLayout(this);
+        pillAnimLayer.setLayoutParams(new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+        ));
+        pillAnimLayer.setClickable(false);
+        pillAnimLayer.setFocusable(false);
+        pillAnimLayer.setAlpha(0.20f);
+
+        pillSmoothView = new SmoothShapeView(this);
+        pillSmoothView.setLayoutParams(new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+        ));
+        pillSmoothView.setClickable(false);
+        pillSmoothView.setFocusable(false);
+        pillAnimLayer.addView(pillSmoothView);
+        bubbleLogoFace.addView(pillAnimLayer);
+
+        tvPillBrand = new TextView(this);
+        tvPillBrand.setText("");
+        tvPillBrand.setVisibility(View.GONE);
+        bubbleLogoFace.addView(tvPillBrand);
+
+        logoOuterFrame.addView(bubbleLogoFace);
+
+        btnPillClose = new TextView(this);
+        btnPillClose.setText("\u2715");
+        btnPillClose.setTextColor(COL_ROSE);
+        btnPillClose.setTextSize(10f);
+        btnPillClose.setTypeface(Typeface.SANS_SERIF, Typeface.BOLD);
+        btnPillClose.setGravity(Gravity.CENTER);
+        FrameLayout.LayoutParams clLp = new FrameLayout.LayoutParams(dp(21), dp(21));
+        clLp.gravity = Gravity.TOP | Gravity.END;
+        clLp.topMargin = dp(1);
+        clLp.rightMargin = dp(1);
+        btnPillClose.setLayoutParams(clLp);
+        GradientDrawable clBg = new GradientDrawable();
+        clBg.setShape(GradientDrawable.OVAL);
+        clBg.setColor(COL_CARD_WHITE);
+        clBg.setStroke(dp(1.4f), COL_BORDER_SUBTLE);
+        btnPillClose.setBackground(clBg);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            btnPillClose.setElevation(dp(6));
+        }
+
+        minimizedPill.addView(logoOuterFrame);
+        minimizedPill.addView(btnPillClose);
+
+        rootHolder.addView(expandedBox);
+        rootHolder.addView(minimizedPill);
+
+        renderSwitchLoadingRow();
+        updateMenuDynamicHeight();
+        bindOverlayActions();
+    }
+
+    private void makeCircularView(View target) {
+        if (target == null) return;
+        target.setClipToOutline(true);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            target.setOutlineProvider(new ViewOutlineProvider() {
+                @Override
+                public void getOutline(View view, Outline outline) {
+                    int w = view.getWidth();
+                    int h = view.getHeight();
+                    if (w > 0 && h > 0) {
+                        outline.setOval(0, 0, w, h);
+                    }
+                }
+            });
+            target.invalidateOutline();
+        }
+    }
+
+    private Drawable createBrandLogoDrawable() {
+        return new Drawable() {
+            private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            private final RectF rect = new RectF();
+            private final Path path = new Path();
+            private final String apkTag = unlockVault("272B", "1F", 50, 27);
+            private final String leftWord = unlockVault("385F55C9", "4751E3", 63, 32);
+            private final String rightWord = unlockVault("625DF3", "5CF4", 76, 37);
+
+            @Override
+            public void draw(Canvas canvas) {
+                Rect b = getBounds();
+                int w = b.width();
+                int h = b.height();
+                if (w <= 0 || h <= 0) return;
+
+                float cx = b.exactCenterX();
+                float cy = b.exactCenterY();
+                float r = Math.min(w, h) * 0.5f;
+
+                int discBg = Color.parseColor("#141B22");
+                int greenCol = Color.parseColor("#38A849");
+                int blueRingCol = Color.parseColor("#1976D2");
+                int badgeBlue = Color.parseColor("#1E88E5");
+                int accentBlue = Color.parseColor("#2196F3");
+
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(discBg);
+                canvas.drawCircle(cx, cy, r, paint);
+
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(Math.max(1.2f, r * 0.036f));
+                paint.setColor(greenCol);
+                canvas.drawCircle(cx, cy, r * 0.90f, paint);
+
+                paint.setStrokeWidth(Math.max(1.1f, r * 0.032f));
+                paint.setColor(blueRingCol);
+                canvas.drawCircle(cx, cy, r * 0.84f, paint);
+
+                float bodyW = r * 0.46f;
+                float bodyH = r * 0.36f;
+                float headH = bodyW * 0.50f;
+                float headTop = cy - r * 0.54f;
+                float left = cx - bodyW * 0.5f;
+                float right = cx + bodyW * 0.5f;
+
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(greenCol);
+                rect.set(left, headTop, right, headTop + headH * 2f);
+                canvas.drawArc(rect, 180f, 180f, true, paint);
+
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(Math.max(1.0f, r * 0.028f));
+                paint.setStrokeCap(Paint.Cap.ROUND);
+                paint.setColor(greenCol);
+                canvas.drawLine(left + bodyW * 0.25f, headTop + headH * 0.14f,
+                        left + bodyW * 0.12f, headTop - headH * 0.34f, paint);
+                canvas.drawLine(right - bodyW * 0.25f, headTop + headH * 0.14f,
+                        right - bodyW * 0.12f, headTop - headH * 0.34f, paint);
+
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(discBg);
+                float eyeR = Math.max(1.0f, bodyW * 0.055f);
+                canvas.drawCircle(left + bodyW * 0.30f, headTop + headH * 0.52f, eyeR, paint);
+                canvas.drawCircle(right - bodyW * 0.30f, headTop + headH * 0.52f, eyeR, paint);
+
+                float bodyTop = headTop + headH + r * 0.030f;
+                float bodyBottom = bodyTop + bodyH;
+                paint.setColor(greenCol);
+                rect.set(left, bodyTop, right, bodyBottom);
+                canvas.drawRoundRect(rect, r * 0.055f, r * 0.055f, paint);
+
+                float armW = bodyW * 0.20f;
+                float armH = bodyH * 0.84f;
+                float armGap = r * 0.032f;
+                rect.set(left - armGap - armW, bodyTop + bodyH * 0.03f,
+                        left - armGap, bodyTop + bodyH * 0.03f + armH);
+                canvas.drawRoundRect(rect, armW * 0.5f, armW * 0.5f, paint);
+
+                rect.set(right + armGap, bodyTop + bodyH * 0.03f,
+                        right + armGap + armW, bodyTop + bodyH * 0.03f + armH);
+                canvas.drawRoundRect(rect, armW * 0.5f, armW * 0.5f, paint);
+
+                float legW = bodyW * 0.20f;
+                float legH = bodyH * 0.32f;
+                float legTop = bodyBottom - r * 0.015f;
+                rect.set(left + bodyW * 0.19f, legTop,
+                        left + bodyW * 0.19f + legW, legTop + legH);
+                canvas.drawRoundRect(rect, legW * 0.45f, legW * 0.45f, paint);
+
+                rect.set(right - bodyW * 0.19f - legW, legTop,
+                        right - bodyW * 0.19f, legTop + legH);
+                canvas.drawRoundRect(rect, legW * 0.45f, legW * 0.45f, paint);
+
+                paint.setColor(discBg);
+                paint.setTypeface(Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD));
+                paint.setTextAlign(Paint.Align.CENTER);
+                paint.setTextSize(bodyH * 0.45f);
+                Paint.FontMetrics fm = paint.getFontMetrics();
+                float apkY = (bodyTop + bodyBottom) * 0.5f - (fm.ascent + fm.descent) * 0.5f;
+                canvas.drawText(apkTag, cx, apkY, paint);
+
+                float badgeCx = right + armGap * 0.35f;
+                float badgeCy = bodyBottom + legH * 0.22f;
+                float badgeOuterR = r * 0.18f;
+                float badgeInnerR = badgeOuterR * 0.80f;
+
+                path.reset();
+                int points = 24;
+                for (int i = 0; i < points; i++) {
+                    double angle = (Math.PI * 2.0 * i) / points;
+                    float rad = (i % 2 == 0) ? badgeOuterR : badgeInnerR;
+                    float px = badgeCx + (float) (Math.cos(angle) * rad);
+                    float py = badgeCy + (float) (Math.sin(angle) * rad);
+                    if (i == 0) path.moveTo(px, py);
+                    else path.lineTo(px, py);
+                }
+                path.close();
+
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(badgeBlue);
+                canvas.drawPath(path, paint);
+
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(Math.max(1.1f, badgeOuterR * 0.22f));
+                paint.setStrokeCap(Paint.Cap.ROUND);
+                paint.setStrokeJoin(Paint.Join.ROUND);
+                paint.setColor(Color.WHITE);
+                path.reset();
+                path.moveTo(badgeCx - badgeInnerR * 0.42f, badgeCy + badgeInnerR * 0.04f);
+                path.lineTo(badgeCx - badgeInnerR * 0.10f, badgeCy + badgeInnerR * 0.36f);
+                path.lineTo(badgeCx + badgeInnerR * 0.45f, badgeCy - badgeInnerR * 0.30f);
+                canvas.drawPath(path, paint);
+
+                paint.setStyle(Paint.Style.FILL);
+                paint.setTextAlign(Paint.Align.LEFT);
+                paint.setTypeface(Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD));
+                float textSize = r * 0.145f;
+                paint.setTextSize(textSize);
+
+                float w1 = paint.measureText(leftWord);
+                float w2 = paint.measureText(rightWord);
+                float startX = cx - (w1 + w2) * 0.5f;
+                float textY = cy + r * 0.56f;
+
+                paint.setColor(Color.WHITE);
+                canvas.drawText(leftWord, startX, textY, paint);
+
+                paint.setColor(accentBlue);
+                canvas.drawText(rightWord, startX + w1, textY, paint);
+            }
+
+            @Override
+            public void setAlpha(int alpha) {
+                paint.setAlpha(alpha);
+            }
+
+            @Override
+            public void setColorFilter(ColorFilter colorFilter) {
+                paint.setColorFilter(colorFilter);
+            }
+
+            @Override
+            public int getOpacity() {
+                return PixelFormat.TRANSLUCENT;
+            }
+        };
+    }
+
+    private void updateMenuDynamicHeight() {
+        if (expandedBox == null) return;
+
+        int targetHeightDp;
+        if ("SETTINGS".equals(currentPage)) {
+            targetHeightDp = 288;
+        } else if ("USER_INFO".equals(currentPage)) {
+            targetHeightDp = 250;
+        } else if ("CLOSE_POPUP".equals(currentPage)) {
+            targetHeightDp = 312;
+        } else {
+            if (showingEmptyPlaceholder || currentSwitchCount <= 0) {
+                targetHeightDp = CHROME_BASE_HEIGHT_DP + EMPTY_BOX_HEIGHT_DP;
+            } else {
+                int clampedCount = Math.min(currentSwitchCount, MAX_VISIBLE_SWITCHES);
+                targetHeightDp = CHROME_BASE_HEIGHT_DP + (clampedCount * SINGLE_SWITCH_ITEM_DP);
+            }
+        }
+
+        ViewGroup.LayoutParams lp = expandedBox.getLayoutParams();
+        if (lp != null) {
+            int extraDbg = (tvDebugErr != null && tvDebugErr.getVisibility() == View.VISIBLE) ? dp(36) : 0;
+            lp.width = dp(PANEL_WIDTH_DP);
+            lp.height = dp(targetHeightDp) + extraDbg;
+            expandedBox.setLayoutParams(lp);
+            expandedBox.requestLayout();
+        }
+    }
+
+    private void renderSwitchLoadingRow() {
+        if (switchListContainer == null) return;
+        switchListContainer.removeAllViews();
+        currentSwitchCount = 0;
+        showingEmptyPlaceholder = true;
+
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(10), dp(10), dp(10), dp(10));
+        box.setBackground(createPorcelainDrawable(COL_CARD_WHITE, COL_BORDER_SUBTLE, 14f, 1.1f));
+
+        TextView t1 = new TextView(this);
+        t1.setText("SWITCH LOADING");
+        t1.setTextColor(COL_INDIGO);
+        t1.setTextSize(10.5f);
+        t1.setTypeface(Typeface.SANS_SERIF, Typeface.BOLD);
+
+        TextView t2 = new TextView(this);
+        t2.setText("Please wait, loading switches...");
+        t2.setTextColor(COL_TEXT_MUTED);
+        t2.setTextSize(8.8f);
+
+        box.addView(t1);
+        box.addView(t2);
+        switchListContainer.addView(box);
+
+        updateMenuDynamicHeight();
+    }
+
+    private void renderEmptyStatusRow() {
+        if (switchListContainer == null) return;
+        switchListContainer.removeAllViews();
+        currentSwitchCount = 0;
+        showingEmptyPlaceholder = true;
+
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(10), dp(10), dp(10), dp(10));
+        box.setBackground(createPorcelainDrawable(COL_CARD_WHITE, COL_BORDER_SUBTLE, 14f, 1.1f));
+
+        TextView t1 = new TextView(this);
+        t1.setText("PANEL READY");
+        t1.setTextColor(COL_INDIGO);
+        t1.setTextSize(10.5f);
+        t1.setTypeface(Typeface.SANS_SERIF, Typeface.BOLD);
+
+        TextView t2 = new TextView(this);
+        t2.setText("Add switches from Admin Panel");
+        t2.setTextColor(COL_TEXT_MUTED);
+        t2.setTextSize(8.8f);
+
+        box.addView(t1);
+        box.addView(t2);
+        switchListContainer.addView(box);
+
+        updateMenuDynamicHeight();
+    }
+
+    private LinearLayout buildSettingsSubMenu() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(4), dp(4), dp(4), dp(4));
+        box.setLayoutParams(new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+        ));
+
+        LinearLayout topRow = new LinearLayout(this);
+        topRow.setOrientation(LinearLayout.HORIZONTAL);
+        topRow.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams topLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        topLp.bottomMargin = dp(8);
+        topRow.setLayoutParams(topLp);
+
+        tvSettingsTitle = new TextView(this);
+        tvSettingsTitle.setText("PANEL OPTIONS");
+        tvSettingsTitle.setTextColor(COL_TEXT_MUTED);
+        tvSettingsTitle.setTextSize(10f);
+        tvSettingsTitle.setTypeface(Typeface.SANS_SERIF, Typeface.BOLD);
+        tvSettingsTitle.setLetterSpacing(0.08f);
+        tvSettingsTitle.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        btnBackToMain = new TextView(this);
+        btnBackToMain.setText("\u21A9");
+        btnBackToMain.setTextColor(COL_TEXT_PRIMARY);
+        btnBackToMain.setTextSize(11.5f);
+        btnBackToMain.setTypeface(Typeface.SANS_SERIF, Typeface.BOLD);
+        btnBackToMain.setGravity(Gravity.CENTER);
+        btnBackToMain.setLayoutParams(new LinearLayout.LayoutParams(dp(26), dp(26)));
+        GradientDrawable bBg = new GradientDrawable();
+        bBg.setShape(GradientDrawable.OVAL);
+        bBg.setColor(COL_CARD_WHITE);
+        bBg.setStroke(dp(1.2f), COL_BORDER_SUBTLE);
+        btnBackToMain.setBackground(bBg);
+
+        topRow.addView(tvSettingsTitle);
+        topRow.addView(btnBackToMain);
+
+        btnUserInfo = createMenuActionCard("USER INFORMATION", COL_CARD_WHITE, COL_BORDER_SUBTLE, COL_TEXT_PRIMARY);
+        btnHidePanel = createMenuActionCard("HIDE PANEL", COL_CARD_ACTIVE, COL_INDIGO, COL_INDIGO);
+        btnTelegram = createMenuActionCard(unlockVault("3FDDE4F4", "D7DDE0F9", 103, 18), COL_CARD_WHITE, COL_BORDER_SUBTLE, COL_TEXT_PRIMARY);
+        btnWhatsApp = createMenuActionCard(unlockVault("E5E905F6", "DBDD00FD", 114, 21), COL_CARD_WHITE, COL_BORDER_SUBTLE, COL_TEXT_PRIMARY);
+
+        box.addView(topRow);
+        box.addView(btnUserInfo);
+        box.addView(btnHidePanel);
+        box.addView(btnTelegram);
+        box.addView(btnWhatsApp);
+        return box;
+    }
+
+    private LinearLayout buildInPanelUserInfoCard() {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setGravity(Gravity.CENTER_VERTICAL);
+        card.setPadding(dp(9), dp(9), dp(9), dp(9));
+        card.setLayoutParams(new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+        ));
+        card.setBackground(createPorcelainDrawable(COL_CARD_WHITE, COL_BORDER_SUBTLE, 16f, 1.3f));
+
+        TextView head = new TextView(this);
+        head.setText("USER INFORMATION");
+        head.setTextColor(COL_INDIGO);
+        head.setTextSize(10.5f);
+        head.setTypeface(Typeface.SANS_SERIF, Typeface.BOLD);
+        head.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams hLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        hLp.bottomMargin = dp(7);
+        head.setLayoutParams(hLp);
+
+        tvUserInfoDetails = new TextView(this);
+        tvUserInfoDetails.setTextColor(COL_TEXT_PRIMARY);
+        tvUserInfoDetails.setTextSize(9.2f);
+        tvUserInfoDetails.setLineSpacing(dp(3), 1.05f);
+        LinearLayout.LayoutParams dLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
+        );
+        tvUserInfoDetails.setLayoutParams(dLp);
+
+        btnUserInfoBack = createMenuActionCard("BACK", COL_CARD_ACTIVE, COL_INDIGO, COL_INDIGO);
+        LinearLayout.LayoutParams backLp = (LinearLayout.LayoutParams) btnUserInfoBack.getLayoutParams();
+        backLp.bottomMargin = 0;
+        btnUserInfoBack.setLayoutParams(backLp);
+
+        card.addView(head);
+        card.addView(tvUserInfoDetails);
+        card.addView(btnUserInfoBack);
+        return card;
+    }
+
+    private LinearLayout buildInPanelClosePopupCard() {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setGravity(Gravity.CENTER_VERTICAL);
+        card.setPadding(dp(8), dp(9), dp(8), dp(9));
+        card.setLayoutParams(new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+        ));
+        card.setBackground(createPorcelainDrawable(COL_CARD_WHITE, COL_BORDER_ACTIVE, 16f, 1.4f));
+
+        TextView title = new TextView(this);
+        title.setText("CLOSE MENU");
+        title.setTextColor(COL_INDIGO);
+        title.setTextSize(11f);
+        title.setTypeface(Typeface.SANS_SERIF, Typeface.BOLD);
+        title.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams tLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        tLp.bottomMargin = dp(8);
+        title.setLayoutParams(tLp);
+
+        btnCloseNormally = createMenuActionCard("Close Normally", COL_CARD_ALT, COL_BORDER_SUBTLE, COL_TEXT_PRIMARY);
+        TextView descNorm = new TextView(this);
+        descNorm.setText("Turn off switches & close without deleting OBB.");
+        descNorm.setTextColor(COL_TEXT_MUTED);
+        descNorm.setTextSize(8f);
+        descNorm.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams dnLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        dnLp.bottomMargin = dp(8);
+        descNorm.setLayoutParams(dnLp);
+
+        btnCloseOfflineBypass = createMenuActionCard("Close Offline Bypass", COL_ROSE_TINT, COL_ROSE, COL_ROSE);
+        TextView descByp = new TextView(this);
+        descByp.setText("Clean root files, delete OBB & auto go Home.");
+        descByp.setTextColor(COL_TEXT_MUTED);
+        descByp.setTextSize(8f);
+        descByp.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams dbLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        dbLp.bottomMargin = dp(9);
+        descByp.setLayoutParams(dbLp);
+
+        btnClosePopupCancel = createMenuActionCard("Cancel", COL_CARD_WHITE, COL_BORDER_SUBTLE, COL_TEXT_MUTED);
+        LinearLayout.LayoutParams cLp = (LinearLayout.LayoutParams) btnClosePopupCancel.getLayoutParams();
+        cLp.bottomMargin = 0;
+        btnClosePopupCancel.setLayoutParams(cLp);
+
+        card.addView(title);
+        card.addView(btnCloseNormally);
+        card.addView(descNorm);
+        card.addView(btnCloseOfflineBypass);
+        card.addView(descByp);
+        card.addView(btnClosePopupCancel);
+        return card;
+    }
+
+    private TextView createMenuActionCard(String label, int bgColor, int strokeColor, int textColor) {
+        TextView tv = new TextView(this);
+        tv.setText(label);
+        tv.setTextColor(textColor);
+        tv.setTextSize(9.8f);
+        tv.setTypeface(Typeface.SANS_SERIF, Typeface.BOLD);
+        tv.setLetterSpacing(0.05f);
+        tv.setGravity(Gravity.CENTER);
+        tv.setSingleLine(true);
+        tv.setPadding(dp(8), dp(9), dp(8), dp(9));
+
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        lp.bottomMargin = dp(7);
+        tv.setLayoutParams(lp);
+        tv.setBackground(createPorcelainDrawable(bgColor, strokeColor, 999f, 1.2f));
+        return tv;
+    }
+
+    private void switchPage(String page, boolean animate) {
+        currentPage = page;
+        mainBodyContainer.setVisibility("MAIN".equals(page) ? View.VISIBLE : View.GONE);
+        settingsSubMenuBox.setVisibility("SETTINGS".equals(page) ? View.VISIBLE : View.GONE);
+        userInfoCardBox.setVisibility("USER_INFO".equals(page) ? View.VISIBLE : View.GONE);
+        closePopupCardBox.setVisibility("CLOSE_POPUP".equals(page) ? View.VISIBLE : View.GONE);
+
+        updateMenuDynamicHeight();
+
+        if (tvHeaderTitle != null) {
+            tvHeaderTitle.setText(menuTitleText);
+        }
+
+        View active = null;
+        if ("MAIN".equals(page)) active = mainBodyContainer;
+        else if ("SETTINGS".equals(page)) active = settingsSubMenuBox;
+        else if ("USER_INFO".equals(page)) active = userInfoCardBox;
+        else if ("CLOSE_POPUP".equals(page)) active = closePopupCardBox;
+
+        if (active != null) {
+            if (animate) {
+                active.setAlpha(0f);
+                active.setTranslationY(-dp(18));
+                active.animate().alpha(1f).translationY(0f).setDuration(220).start();
+            } else {
+                active.setAlpha(1f);
+                active.setTranslationY(0f);
+            }
+        }
+    }
+
+    private TextView createLargeCircleBtn(String label) {
+        TextView btn = new TextView(this);
+        btn.setText(label);
+        btn.setTextColor(COL_INDIGO);
+        btn.setTextSize(11.5f);
+        btn.setTypeface(Typeface.SANS_SERIF, Typeface.BOLD);
+        btn.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(27), dp(27));
+        lp.leftMargin = dp(5);
+        btn.setLayoutParams(lp);
+
+        GradientDrawable bg = new GradientDrawable();
+        bg.setShape(GradientDrawable.OVAL);
+        bg.setColor(COL_CARD_ALT);
+        bg.setStroke(dp(1.2f), COL_BORDER_SUBTLE);
+        btn.setBackground(bg);
+        return btn;
+    }
+
+    private void bindOverlayActions() {
+        btnMinimize.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                expandedBox.setVisibility(View.GONE);
+                minimizedPill.setVisibility(View.VISIBLE);
+            }
+        });
+
+        btnSettings.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if ("MAIN".equals(currentPage)) {
+                    switchPage("SETTINGS", true);
+                } else {
+                    switchPage("MAIN", true);
+                }
+            }
+        });
+
+        btnBackToMain.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                switchPage("MAIN", true);
+            }
+        });
+
+        btnUserInfo.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                refreshUserInfoCardText();
+                switchPage("USER_INFO", true);
+            }
+        });
+
+        btnUserInfoBack.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                switchPage("SETTINGS", true);
+            }
+        });
+
+        btnHidePanel.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                hidePanelToBackground();
+            }
+        });
+
+        btnTelegram.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                openExternalLink(telegramUrl, unlockVault("D9E7EEF605CA9AB189786D5E3547485F2CFE", "11E7E2C3D0A4E8A9449720701D5726562AFE", 125, 24));
+            }
+        });
+
+        btnWhatsApp.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                openExternalLink(whatsappUrl, unlockVault("0FEBE7D8169BB786826D766F86582970FD0F", "DDE7A2BFA9B9F97E556831452E281B47FF0F", 136, 27));
+            }
+        });
+
+        btnPillClose.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (expandedBox.getVisibility() != View.VISIBLE) {
+                    minimizedPill.setVisibility(View.GONE);
+                    expandedBox.setVisibility(View.VISIBLE);
+                }
+                switchPage("CLOSE_POPUP", true);
+            }
+        });
+
+        btnCloseNormally.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                cleanupAllSwitchesAndStop(false);
+            }
+        });
+
+        btnCloseOfflineBypass.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                cleanupAllSwitchesAndStop(true);
+            }
+        });
+
+        btnClosePopupCancel.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                switchPage("MAIN", true);
+            }
+        });
+
+        attachDrag(headerBar, false);
+        attachDrag(tvPillBrand, true);
+        attachDrag(minimizedPill, true);
+    }
+
+    private void refreshUserInfoCardText() {
+        if (tvUserInfoDetails == null) return;
+        String expiryText;
+        if (expiresAt > 0L) {
+            long remMs = expiresAt - System.currentTimeMillis();
+            String formattedDate = new SimpleDateFormat("dd MMM yy, hh:mm a", Locale.getDefault())
+                    .format(new Date(expiresAt));
+            if (remMs > 0L) {
+                long hours = remMs / (1000L * 60L * 60L);
+                long days = hours / 24L;
+                expiryText = days > 0
+                        ? (days + "d " + (hours % 24L) + "h (" + formattedDate + ")")
+                        : (hours + "h (" + formattedDate + ")");
+            } else {
+                expiryText = "Expired (" + formattedDate + ")";
+            }
+        } else {
+            expiryText = "Lifetime / Unlimited";
+        }
+
+        String infoMsg = "Key: " + userKey
+                + "\nPassword: " + userPass
+                + "\nDevice: " + deviceName
+                + "\nTime: " + expiryText;
+        tvUserInfoDetails.setText(infoMsg);
+    }
+
+    private void cleanupAllSwitchesAndStop(final boolean runBypassObbDelete) {
+        VipToastManager.show(this, brandName,
+                runBypassObbDelete ? "Deleting OBB & Going Home..." : "Closing Panel...");
+
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                SharedPreferences sp = getSharedPreferences(prefsPasted, MODE_PRIVATE);
+                for (String key : sp.getAll().keySet()) {
+                    String path = sp.getString(key, "");
+                    if (path != null && !path.trim().isEmpty()) {
+                        deleteExactRootFile(path.trim());
+                    }
+                }
+                sp.edit().clear().apply();
+
+                SharedPreferences modSp = getSharedPreferences(prefsModBackup, MODE_PRIVATE);
+                for (String modKey : modSp.getAll().keySet()) {
+                    if (modKey.startsWith("path_")) {
+                        String swId = modKey.substring(5);
+                        String targetFile = modSp.getString(modKey, "");
+                        String b64 = modSp.getString("b64_" + swId, "");
+                        if (!targetFile.isEmpty() && !b64.isEmpty()) {
+                            restoreModBackupBytes(targetFile, b64);
+                        }
+                    }
+                }
+                modSp.edit().clear().apply();
+
+                if (runBypassObbDelete) {
+                    deleteSelectedObbTargets();
+                }
+
+                mainHandler.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (runBypassObbDelete) {
+                            navigateToDeviceHomeAuto();
+                            VipToastManager.show(FloatingOverlayService.this, brandName,
+                                    "OBB Deleted \u2022 Returned Home");
+                        } else {
+                            VipToastManager.show(FloatingOverlayService.this, brandName,
+                                    "Closed Normally");
+                        }
+                        mainHandler.postDelayed(new Runnable() {
+                            @Override
+                            public void run() {
+                                stopSelf();
+                            }
+                        }, 450);
+                    }
+                });
+            }
+        }).start();
+    }
+
+    private void navigateToDeviceHomeAuto() {
+        try {
+            Intent homeIntent = new Intent(Intent.ACTION_MAIN);
+            homeIntent.addCategory(Intent.CATEGORY_HOME);
+            homeIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            startActivity(homeIntent);
+        } catch (Exception ignored) {
+            try {
+                execSu("input keyevent 3");
+            } catch (Exception ignoredInner) {
+            }
+        }
+    }
+
+    private void deleteSelectedObbTargets() {
+        List<String> targets = new ArrayList<String>(bypassTargets);
+        if (targets.isEmpty()) {
+            targets.add("ff");
+            targets.add("ff_max");
+            targets.add("ff_india");
+        }
+
+        for (String raw : targets) {
+            String t = raw.trim();
+            if (t.isEmpty()) continue;
+
+            String lower = t.toLowerCase(Locale.ROOT);
+            List<String> pathsToRm = new ArrayList<String>();
+
+            if (lower.equals("ff") || lower.equals("freefire") || lower.equals("free_fire")) {
+                pathsToRm.add("/data/media/0/Android/obb/com.dts.freefireth");
+                pathsToRm.add("/storage/emulated/0/Android/obb/com.dts.freefireth");
+            } else if (lower.equals("ff_max") || lower.equals("freefire_max") || lower.equals("ffmax")) {
+                pathsToRm.add("/data/media/0/Android/obb/com.dts.freefiremax");
+                pathsToRm.add("/storage/emulated/0/Android/obb/com.dts.freefiremax");
+            } else if (lower.equals("ff_india") || lower.equals("freefire_india") || lower.equals("ffindia")) {
+                pathsToRm.add("/data/media/0/Android/obb/com.freefire.india");
+                pathsToRm.add("/storage/emulated/0/Android/obb/com.freefire.india");
+                pathsToRm.add("/data/media/0/Android/obb/com.dts.freefireindia");
+                pathsToRm.add("/storage/emulated/0/Android/obb/com.dts.freefireindia");
+            } else {
+                if (t.startsWith("/")) {
+                    pathsToRm.add(t);
+                } else {
+                    pathsToRm.add("/data/media/0/Android/obb/" + t);
+                    pathsToRm.add("/storage/emulated/0/Android/obb/" + t);
+                }
+            }
+
+            for (String p : pathsToRm) {
+                execSu("(setenforce 0 2>/dev/null || true); rm -rf " + quote(p));
+            }
+        }
+    }
+
+    private void openExternalLink(String url, String emptyMsg) {
+        if (url == null || url.trim().isEmpty()) {
+            VipToastManager.show(this, brandName, emptyMsg);
+            return;
+        }
+        try {
+            String clean = url.trim();
+            if (!clean.startsWith("http://") && !clean.startsWith("https://")) {
+                clean = "https://" + clean;
+            }
+            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(clean));
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(intent);
+        } catch (Exception e) {
+            VipToastManager.show(this, brandName, "Cannot open link");
+        }
+    }
+
+    private void attachDrag(View handle, final boolean allowTapExpand) {
+        handle.setOnTouchListener(new View.OnTouchListener() {
+            @Override
+            public boolean onTouch(View v, MotionEvent event) {
+                switch (event.getActionMasked()) {
+                    case MotionEvent.ACTION_DOWN:
+                        isDragging = false;
+                        downRawX = event.getRawX();
+                        downRawY = event.getRawY();
+                        startParamX = overlayParams.x;
+                        startParamY = overlayParams.y;
+                        rootHolder.setAlpha(0.35f);
+                        return true;
+
+                    case MotionEvent.ACTION_MOVE:
+                        float moveX = event.getRawX() - downRawX;
+                        float moveY = event.getRawY() - downRawY;
+                        if (Math.abs(moveX) > touchSlop || Math.abs(moveY) > touchSlop) {
+                            isDragging = true;
+                        }
+                        if (isDragging) {
+                            overlayParams.x = Math.max(dp(4), startParamX + Math.round(moveX));
+                            overlayParams.y = Math.max(dp(4), startParamY + Math.round(moveY));
+                            try {
+                                if (addedToWindow) {
+                                    windowManager.updateViewLayout(rootHolder, overlayParams);
+                                }
+                            } catch (Exception ignored) {
+                            }
+                        }
+                        return true;
+
+                    case MotionEvent.ACTION_UP:
+                    case MotionEvent.ACTION_CANCEL:
+                        rootHolder.setAlpha(1.0f);
+                        if (!isDragging && allowTapExpand && event.getActionMasked() == MotionEvent.ACTION_UP) {
+                            minimizedPill.setVisibility(View.GONE);
+                            expandedBox.setVisibility(View.VISIBLE);
+                        }
+                        isDragging = false;
+                        return true;
+                }
+                return false;
+            }
+        });
+    }
+
+    private void listenFirebaseConfig() {
+        try {
+            if (!switchesLoadedOnce) {
+                renderSwitchLoadingRow();
+            }
+
+            DatabaseReference rootRef = FirebaseDatabase.getInstance().getReference(fbRootNode());
+
+            rootRef.child(unlockVault("E7F6C9D1", "DEC4D5A1", 149, 26)).addValueEventListener(new ValueEventListener() {
+                @Override
+                public void onDataChange(DataSnapshot snapshot) {
+                    if (!snapshot.exists()) return;
+                    String n = getStr(snapshot, "name");
+                    if (n.isEmpty()) n = getStr(snapshot, "brandName");
+                    if (!n.isEmpty()) {
+                        brandName = n;
+                    }
+
+                    String mt = getStr(snapshot, "menuTitle");
+                    if (mt.isEmpty()) mt = getStr(snapshot, "headerTitle");
+                    if (!mt.isEmpty()) {
+                        menuTitleText = mt;
+                    }
+
+                    String tg = getStr(snapshot, unlockVault("AA989FA7", "C2989374", 204, 41));
+                    if (tg.isEmpty()) tg = getStr(snapshot, unlockVault("A3A9A4789A51", "9BA980855C", 215, 44));
+                    telegramUrl = tg;
+
+                    String wa = getStr(snapshot, unlockVault("95AD8D7A", "9F818461", 226, 47));
+                    if (wa.isEmpty()) wa = getStr(snapshot, unlockVault("6D6D4D380330", "6D47403F2B", 26, 50));
+                    whatsappUrl = wa;
+
+                    updateBrandTexts();
+                }
+
+                @Override
+                public void onCancelled(DatabaseError error) {
+                }
+            });
+
+            rootRef.child(unlockVault("ABAB96", "BDC39F", 193, 38)).addValueEventListener(new ValueEventListener() {
+                @Override
+                public void onDataChange(DataSnapshot snapshot) {
+                    bypassTargets.clear();
+                    if (!snapshot.exists()) return;
+
+                    Object rawObj = snapshot.getValue();
+                    if (rawObj instanceof String) {
+                        for (String part : String.valueOf(rawObj).split(",")) {
+                            if (!part.trim().isEmpty()) bypassTargets.add(part.trim());
+                        }
+                    } else {
+                        for (DataSnapshot ch : snapshot.getChildren()) {
+                            Object val = ch.getValue();
+                            if (val instanceof Boolean && (Boolean) val && ch.getKey() != null) {
+                                bypassTargets.add(ch.getKey());
+                            } else if (val != null) {
+                                String s = String.valueOf(val).trim();
+                                if (!s.isEmpty() && !"false".equalsIgnoreCase(s)) {
+                                    bypassTargets.add(s);
+                                }
+                            }
+                        }
+                    }
+                }
+
+                @Override
+                public void onCancelled(DatabaseError error) {
+                }
+            });
+
+            rootRef.child(unlockVault("CDB1B989", "BABDB79C", 182, 35)).addValueEventListener(new ValueEventListener() {
+                @Override
+                public void onDataChange(DataSnapshot snapshot) {
+                    switchesLoadedOnce = true;
+                    List<SwitchConfig> items = new ArrayList<SwitchConfig>();
+                    if (snapshot.exists()) {
+                        for (DataSnapshot child : snapshot.getChildren()) {
+                            SwitchConfig cfg = new SwitchConfig();
+                            String id = getStr(child, "id");
+                            if (id.isEmpty()) id = getStr(child, "switchId");
+                            if (id.isEmpty()) id = child.getKey() != null ? child.getKey() : ("sw_" + items.size());
+
+                            String title = getStr(child, "title");
+                            if (title.isEmpty()) title = getStr(child, "switchName");
+                            if (title.isEmpty()) title = getStr(child, "name");
+                            if (title.isEmpty()) title = id.toUpperCase();
+
+                            String sub = getStr(child, "subtitle");
+                            if (sub.isEmpty()) sub = getStr(child, "desc");
+                            if (sub.isEmpty()) sub = "MODULE";
+
+                            String mType = getFirstNonEmpty(child, "modeType", "switchType", "type");
+                            String upperType = mType.toUpperCase(Locale.ROOT);
+                            if (upperType.contains("MOD") || upperType.contains("HEX") || upperType.contains("PATCH")) {
+                                cfg.modeType = "MOD_FILE";
+                            } else {
+                                cfg.modeType = "NORMAL";
+                            }
+
+                            String url = getStr(child, unlockVault("3F2E1B", "571930", 59, 59));
+                            if (url.isEmpty()) url = getStr(child, "url");
+
+                            String path = getStr(child, unlockVault("44381732FC", "400C0FEAEF", 70, 9));
+                            if (path.isEmpty()) path = getStr(child, "rootPath");
+
+                            String file = getStr(child, "fileName");
+                            if (file.isEmpty()) file = extractFileName(url, path);
+
+                            cfg.id = id.replaceAll("[^a-zA-Z0-9_-]", "_");
+                            cfg.title = title;
+                            cfg.subtitle = sub;
+                            cfg.rawUrl = url;
+                            cfg.targetPath = path;
+                            cfg.fileName = file;
+                            cfg.searchValue = getFirstNonEmpty(child, unlockVault("3A1626DD05D2", "0D0CF4FBF5", 81, 12), "searchString", "search", "find");
+                            cfg.replaceValue = getFirstNonEmpty(child, unlockVault("2818F5FFD1D3", "26FBFCD9D5EC", 92, 15), "replaceString", "replace");
+                            items.add(cfg);
+                        }
+                    }
+                    tvServerStatus.setText("ONLINE");
+                    if (items.isEmpty()) {
+                        renderEmptyStatusRow();
+                    } else {
+                        renderSwitches(items);
+                    }
+                }
+
+                @Override
+                public void onCancelled(DatabaseError error) {
+                    switchesLoadedOnce = true;
+                    tvServerStatus.setText("ONLINE");
+                    renderEmptyStatusRow();
+                }
+            });
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void updateBrandTexts() {
+        if (tvPillBrand != null) {
+            tvPillBrand.setText(brandName);
+        }
+        if (tvHeaderTitle != null && "MAIN".equals(currentPage)) {
+            tvHeaderTitle.setText(menuTitleText);
+        }
+    }
+
+    private boolean isSwitchCurrentlyOn(SwitchConfig cfg) {
+        if ("MOD_FILE".equals(cfg.modeType)) {
+            return hasModBackup(cfg.id);
+        }
+        return hasPasted(cfg.id);
+    }
+
+    private void renderSwitches(List<SwitchConfig> items) {
+        switchListContainer.removeAllViews();
+        currentSwitchCount = items.size();
+        showingEmptyPlaceholder = false;
+
+        for (final SwitchConfig cfg : items) {
+            final boolean[] isOn = {isSwitchCurrentlyOn(cfg)};
+
+            final LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(dp(9), dp(9), dp(9), dp(9));
+            row.setBackground(createPorcelainDrawable(
+                    isOn[0] ? COL_CARD_ACTIVE : COL_CARD_WHITE,
+                    isOn[0] ? COL_BORDER_ACTIVE : COL_BORDER_SUBTLE,
+                    14f,
+                    1.2f
+            ));
+
+            LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            );
+            rowLp.bottomMargin = dp(5);
+            row.setLayoutParams(rowLp);
+
+            LinearLayout textCol = new LinearLayout(this);
+            textCol.setOrientation(LinearLayout.VERTICAL);
+            LinearLayout.LayoutParams tLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            tLp.rightMargin = dp(6);
+            textCol.setLayoutParams(tLp);
+
+            TextView tvTitle = new TextView(this);
+            tvTitle.setText(cfg.title);
+            tvTitle.setTextColor(COL_TEXT_PRIMARY);
+            tvTitle.setTextSize(11.5f);
+            tvTitle.setTypeface(Typeface.SANS_SERIF, Typeface.BOLD);
+            tvTitle.setSingleLine(true);
+            tvTitle.setEllipsize(TextUtils.TruncateAt.END);
+
+            TextView tvSub = new TextView(this);
+            tvSub.setText(cfg.subtitle);
+            tvSub.setTextColor(COL_TEXT_MUTED);
+            tvSub.setTextSize(8.8f);
+            tvSub.setSingleLine(true);
+            tvSub.setEllipsize(TextUtils.TruncateAt.END);
+
+            textCol.addView(tvTitle);
+            textCol.addView(tvSub);
+
+            final FrameLayout pillSwitch = new FrameLayout(this);
+            pillSwitch.setLayoutParams(new LinearLayout.LayoutParams(dp(50), dp(25)));
+            pillSwitch.setPadding(dp(2.5f), dp(2.5f), dp(2.5f), dp(2.5f));
+
+            final View knob = new View(this);
+            FrameLayout.LayoutParams kLp = new FrameLayout.LayoutParams(dp(18), dp(18));
+            kLp.gravity = Gravity.CENTER_VERTICAL | Gravity.START;
+            knob.setLayoutParams(kLp);
+            pillSwitch.addView(knob);
+
+            applySwitchVisual(row, pillSwitch, knob, isOn[0], false);
+
+            pillSwitch.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    boolean next = !isOn[0];
+                    isOn[0] = next;
+                    applySwitchVisual(row, pillSwitch, knob, next, true);
+
+                    if ("MOD_FILE".equals(cfg.modeType)) {
+                        if (next) {
+                            applyModFileStringSearchReplace(cfg, row, pillSwitch, knob, isOn);
+                        } else {
+                            revertModFileChange(cfg, row, pillSwitch, knob, isOn);
+                        }
+                    } else {
+                        if (next) {
+                            downloadAndPasteRoot(cfg, row, pillSwitch, knob, isOn);
+                        } else {
+                            deletePastedFileRoot(cfg, row, pillSwitch, knob, isOn);
+                        }
+                    }
+                }
+            });
+
+            row.addView(textCol);
+            row.addView(pillSwitch);
+            switchListContainer.addView(row);
+        }
+
+        if (switchScrollView != null) {
+            switchScrollView.scrollTo(0, 0);
+        }
+        updateMenuDynamicHeight();
+    }
+
+    private void applySwitchVisual(LinearLayout row, FrameLayout pill, View knob, boolean on, boolean anim) {
+        if (row != null) {
+            row.setBackground(createPorcelainDrawable(
+                    on ? COL_CARD_ACTIVE : COL_CARD_WHITE,
+                    on ? COL_BORDER_ACTIVE : COL_BORDER_SUBTLE,
+                    14f,
+                    1.2f
+            ));
+        }
+
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(dp(999));
+        if (on) {
+            bg.setColor(COL_INDIGO);
+            bg.setStroke(dp(1.4f), COL_INDIGO_LIGHT);
+        } else {
+            bg.setColor(Color.parseColor("#CBD5E1"));
+            bg.setStroke(dp(1.2f), Color.parseColor("#94A3B8"));
+        }
+        pill.setBackground(bg);
+
+        GradientDrawable kBg = new GradientDrawable();
+        kBg.setShape(GradientDrawable.OVAL);
+        kBg.setColor(Color.WHITE);
+        knob.setBackground(kBg);
+
+        float tx = on ? dp(25) : 0f;
+        if (anim) {
+            knob.animate().translationX(tx).setDuration(150).start();
+        } else {
+            knob.setTranslationX(tx);
+        }
+    }
+
+    private void applyModFileStringSearchReplace(final SwitchConfig cfg,
+                                                 final LinearLayout row,
+                                                 final FrameLayout pill,
+                                                 final View knob,
+                                                 final boolean[] stateHolder) {
+        if (cfg.targetPath == null || cfg.targetPath.trim().isEmpty()
+                || cfg.searchValue == null || cfg.searchValue.isEmpty()) {
+            stateHolder[0] = false;
+            applySwitchVisual(row, pill, knob, false, true);
+            VipToastManager.show(this, brandName, "Mod Path or Search Value Missing");
+            return;
+        }
+
+        VipToastManager.show(this, brandName, "Selecting & Replacing in " + cfg.fileName + "...");
+
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                File workFile = new File(getCacheDir(), "gl_mod_work_" + cfg.id + "_" + sanitizeFileName(cfg.fileName));
+                try {
+                    String dir = cfg.targetPath.trim();
+                    String fName = (cfg.fileName != null && !cfg.fileName.trim().isEmpty())
+                            ? cfg.fileName.trim()
+                            : extractFileName("", dir);
+                    final String fullTarget = dir.endsWith("/" + fName)
+                            ? dir
+                            : (dir.endsWith("/") ? dir + fName : dir + "/" + fName);
+
+                    String pullCmd = "(setenforce 0 2>/dev/null || true); "
+                            + "cat " + quote(fullTarget) + " > " + quote(workFile.getAbsolutePath())
+                            + " && chmod 0666 " + quote(workFile.getAbsolutePath());
+
+                    if (!execSu(pullCmd) || !workFile.exists() || workFile.length() <= 0) {
+                        throw new Exception("Target File Not Found");
+                    }
+
+                    byte[] originalBytes = readAllBytes(workFile);
+                    if (originalBytes == null || originalBytes.length == 0) {
+                        throw new Exception("Empty Target File");
+                    }
+
+                    byte[] searchBytes = parseSearchOrReplaceBytes(cfg.searchValue);
+                    byte[] replaceBytes = parseSearchOrReplaceBytes(cfg.replaceValue != null ? cfg.replaceValue : "");
+
+                    if (searchBytes == null || searchBytes.length == 0) {
+                        throw new Exception("Invalid Search Value");
+                    }
+
+                    byte[] modifiedBytes = replaceAllByteSequence(originalBytes, searchBytes, replaceBytes);
+                    if (modifiedBytes == null) {
+                        throw new Exception("Search String Not Found");
+                    }
+
+                    if (!hasModBackup(cfg.id)) {
+                        String b64 = Base64.encodeToString(originalBytes, Base64.NO_WRAP);
+                        saveModBackup(cfg.id, fullTarget, b64);
+                    }
+
+                    writeAllBytes(workFile, modifiedBytes);
+
+                    String parentDir = fullTarget.substring(0, Math.max(1, fullTarget.lastIndexOf('/')));
+                    String ownerUid = getOwnerUidForPath(parentDir);
+
+                    String pushCmd = "(setenforce 0 2>/dev/null || true); "
+                            + "cat " + quote(workFile.getAbsolutePath()) + " > " + quote(fullTarget)
+                            + " && chmod 0666 " + quote(fullTarget)
+                            + (ownerUid != null && !ownerUid.isEmpty()
+                            ? " && chown " + ownerUid + ":" + ownerUid + " " + quote(fullTarget)
+                            : "");
+
+                    if (!execSu(pushCmd)) {
+                        clearModBackup(cfg.id);
+                        throw new Exception("Failed to Save Mod File");
+                    }
+
+                    VipToastManager.show(FloatingOverlayService.this, brandName,
+                            "Selected, Replaced & Saved (" + fName + ")");
+                } catch (final Exception e) {
+                    mainHandler.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            stateHolder[0] = false;
+                            applySwitchVisual(row, pill, knob, false, true);
+                            VipToastManager.show(FloatingOverlayService.this, brandName, e.getMessage());
+                        }
+                    });
+                } finally {
+                    if (workFile.exists()) {
+                        //noinspection ResultOfMethodCallIgnored
+                        workFile.delete();
+                    }
+                }
+            }
+        }).start();
+    }
+
+    private void revertModFileChange(final SwitchConfig cfg,
+                                       final LinearLayout row,
+                                       final FrameLayout pill,
+                                       final View knob,
+                                       final boolean[] stateHolder) {
+        SharedPreferences modSp = getSharedPreferences(prefsModBackup, MODE_PRIVATE);
+        final String targetFile = modSp.getString("path_" + cfg.id, "");
+        final String b64 = modSp.getString("b64_" + cfg.id, "");
+
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                boolean ok = true;
+                if (targetFile != null && !targetFile.isEmpty() && b64 != null && !b64.isEmpty()) {
+                    ok = restoreModBackupBytes(targetFile, b64);
+                }
+                if (ok) {
+                    clearModBackup(cfg.id);
+                    VipToastManager.show(FloatingOverlayService.this, brandName,
+                            "Mod Removed \u2022 File Restored");
+                } else {
+                    mainHandler.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            stateHolder[0] = true;
+                            applySwitchVisual(row, pill, knob, true, true);
+                            VipToastManager.show(FloatingOverlayService.this, brandName,
+                                    "Failed to Revert Mod");
+                        }
+                    });
+                }
+            }
+        }).start();
+    }
+
+    private boolean restoreModBackupBytes(String targetFile, String b64Data) {
+        File tmp = new File(getCacheDir(), "gl_restore_" + Math.abs(targetFile.hashCode()) + ".bin");
+        try {
+            byte[] orig = Base64.decode(b64Data, Base64.NO_WRAP);
+            writeAllBytes(tmp, orig);
+
+            String parentDir = targetFile.substring(0, Math.max(1, targetFile.lastIndexOf('/')));
+            String ownerUid = getOwnerUidForPath(parentDir);
+
+            String cmd = "(setenforce 0 2>/dev/null || true); "
+                    + "cat " + quote(tmp.getAbsolutePath()) + " > " + quote(targetFile)
+                    + " && chmod 0666 " + quote(targetFile)
+                    + (ownerUid != null && !ownerUid.isEmpty()
+                    ? " && chown " + ownerUid + ":" + ownerUid + " " + quote(targetFile)
+                    : "");
+            return execSu(cmd);
+        } catch (Exception e) {
+            return false;
+        } finally {
+            if (tmp.exists()) {
+                //noinspection ResultOfMethodCallIgnored
+                tmp.delete();
+            }
+        }
+    }
+
+    private byte[] parseSearchOrReplaceBytes(String input) {
+        if (input == null) return new byte[0];
+        String trimmed = input.trim();
+        if (trimmed.isEmpty()) return new byte[0];
+
+        String lower = trimmed.toLowerCase(Locale.ROOT);
+        if (lower.startsWith("hex:")) {
+            String hexClean = trimmed.substring(4).replaceAll("[^0-9a-fA-F]", "");
+            if (hexClean.length() < 2 || hexClean.length() % 2 != 0) return null;
+            byte[] out = new byte[hexClean.length() / 2];
+            for (int i = 0; i < hexClean.length(); i += 2) {
+                out[i / 2] = (byte) Integer.parseInt(hexClean.substring(i, i + 2), 16);
+            }
+            return out;
+        }
+
+        return input.getBytes(StandardCharsets.UTF_8);
+    }
+
+    private byte[] replaceAllByteSequence(byte[] src, byte[] target, byte[] replacement) {
+        if (src == null || target == null || target.length == 0) return null;
+
+        List<Integer> matchIndices = new ArrayList<Integer>();
+        for (int i = 0; i <= src.length - target.length; ) {
+            boolean matched = true;
+            for (int j = 0; j < target.length; j++) {
+                if (src[i + j] != target[j]) {
+                    matched = false;
+                    break;
+                }
+            }
+            if (matched) {
+                matchIndices.add(i);
+                i += target.length;
+            } else {
+                i++;
+            }
+        }
+
+        if (matchIndices.isEmpty()) {
+            return null;
+        }
+
+        ByteArrayOutputStream baos = new ByteArrayOutputStream(src.length + matchIndices.size() * replacement.length);
+        int cursor = 0;
+        for (int idx : matchIndices) {
+            if (idx > cursor) {
+                baos.write(src, cursor, idx - cursor);
+            }
+            baos.write(replacement, 0, replacement.length);
+            cursor = idx + target.length;
+        }
+        if (cursor < src.length) {
+            baos.write(src, cursor, src.length - cursor);
+        }
+        return baos.toByteArray();
+    }
+
+    private byte[] readAllBytes(File file) throws Exception {
+        FileInputStream fis = new FileInputStream(file);
+        ByteArrayOutputStream bos = new ByteArrayOutputStream();
+        byte[] buf = new byte[8192];
+        int n;
+        while ((n = fis.read(buf)) != -1) {
+            bos.write(buf, 0, n);
+        }
+        fis.close();
+        return bos.toByteArray();
+    }
+
+    private void writeAllBytes(File file, byte[] data) throws Exception {
+        FileOutputStream fos = new FileOutputStream(file);
+        fos.write(data);
+        fos.flush();
+        fos.close();
+    }
+
+    private String sanitizeFileName(String name) {
+        if (name == null || name.trim().isEmpty()) return "mod_target.bin";
+        return name.trim().replaceAll("[^a-zA-Z0-9._-]", "_");
+    }
+
+    private void saveModBackup(String id, String targetPath, String b64) {
+        SharedPreferences sp = getSharedPreferences(prefsModBackup, MODE_PRIVATE);
+        sp.edit()
+                .putString("path_" + id, targetPath)
+                .putString("b64_" + id, b64)
+                .apply();
+    }
+
+    private boolean hasModBackup(String id) {
+        SharedPreferences sp = getSharedPreferences(prefsModBackup, MODE_PRIVATE);
+        String p = sp.getString("path_" + id, "");
+        String b = sp.getString("b64_" + id, "");
+        return p != null && !p.isEmpty() && b != null && !b.isEmpty();
+    }
+
+    private void clearModBackup(String id) {
+        SharedPreferences sp = getSharedPreferences(prefsModBackup, MODE_PRIVATE);
+        sp.edit()
+                .remove("path_" + id)
+                .remove("b64_" + id)
+                .apply();
+    }
+
+private boolean isRootRequiredPath(String path) {
+        if (path == null) return false;
+        String p = path.trim();
+        if (p.isEmpty()) return false;
+        return p.startsWith("/data/")
+                || p.equals("/data")
+                || p.startsWith("/system/")
+                || p.startsWith("/vendor/")
+                || p.startsWith("/product/")
+                || p.startsWith("/odm/")
+                || p.startsWith("/apex/")
+                || p.startsWith("/mnt/")
+                || p.startsWith("/proc/")
+                || p.startsWith("/sys/")
+                || p.startsWith("/dev/")
+                || p.contains("/Android/data/")
+                || p.contains("/Android/obb/");
+    }
+
+    private void downloadAndPasteRoot(final SwitchConfig cfg,
+                                      final LinearLayout row,
+                                      final FrameLayout pill,
+                                      final View knob,
+                                      final boolean[] stateHolder) {
+        if (cfg.rawUrl == null || cfg.rawUrl.trim().isEmpty()) {
+            stateHolder[0] = false;
+            applySwitchVisual(row, pill, knob, false, true);
+            showPasteDebugError("URL_CHECK", "rawUrl is empty for switch: " + cfg.id);
+            return;
+        }
+
+        clearPasteDebugError();
+        VipToastManager.show(this, brandName, "Downloading " + cfg.title + "...");
+
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                File tmp = null;
+                String currentStep = "INIT";
+                String fullDestForDbg = "";
+                try {
+                    currentStep = "PATH_BUILD";
+                    final String fName = (cfg.fileName != null && !cfg.fileName.trim().isEmpty())
+                            ? sanitizeFileName(cfg.fileName.trim())
+                            : sanitizeFileName(extractFileName(cfg.rawUrl, cfg.targetPath));
+
+                    String baseDir = (cfg.targetPath != null && !cfg.targetPath.trim().isEmpty())
+                            ? cfg.targetPath.trim()
+                            : ("/storage/emulated/0/Documents/GarenaLogic/" + cfg.id);
+
+                    final String fullDest = baseDir.endsWith("/" + fName)
+                            ? baseDir
+                            : (baseDir.endsWith("/") ? baseDir + fName : baseDir + "/" + fName);
+                    fullDestForDbg = fullDest;
+
+                    currentStep = "CLEAN_OLD";
+                    String oldFile = getPasted(cfg.id);
+                    if (oldFile != null && !oldFile.trim().isEmpty()) {
+                        deleteExactRootFile(oldFile.trim());
+                    }
+
+                    currentStep = "HTTP_CONNECT";
+                    HttpURLConnection conn = (HttpURLConnection) new URL(cfg.rawUrl.trim()).openConnection();
+                    conn.setConnectTimeout(15000);
+                    conn.setReadTimeout(20000);
+                    conn.setInstanceFollowRedirects(true);
+                    conn.connect();
+
+                    int code = conn.getResponseCode();
+                    if (code != HttpURLConnection.HTTP_OK) {
+                        throw new Exception("HTTP " + code + " | URL=" + cfg.rawUrl.trim());
+                    }
+
+                    currentStep = "HTTP_READ";
+                    InputStream in = conn.getInputStream();
+                    ByteArrayOutputStream bos = new ByteArrayOutputStream();
+                    byte[] buf = new byte[8192];
+                    int n;
+                    while ((n = in.read(buf)) != -1) {
+                        bos.write(buf, 0, n);
+                    }
+                    in.close();
+                    conn.disconnect();
+                    byte[] fileBytes = bos.toByteArray();
+
+                    if (fileBytes == null || fileBytes.length == 0) {
+                        throw new Exception("0 bytes downloaded");
+                    }
+
+                    boolean savedOk = false;
+                    boolean forceSu = isRootRequiredPath(fullDest);
+                    String directErr = "";
+
+                    if (!forceSu) {
+                        currentStep = "NORMAL_WRITE";
+                        try {
+                            File destFile = new File(fullDest);
+                            File parent = destFile.getParentFile();
+                            if (parent != null && !parent.exists()) {
+                                //noinspection ResultOfMethodCallIgnored
+                                parent.mkdirs();
+                            }
+                            writeAllBytes(destFile, fileBytes);
+                            savedOk = destFile.exists() && destFile.length() > 0;
+                            if (!savedOk) {
+                                directErr = "File not written or 0B: " + fullDest;
+                            }
+                        } catch (Exception exDirect) {
+                            savedOk = false;
+                            directErr = exDirect.getClass().getSimpleName() + ": " + exDirect.getMessage();
+                        }
+                    }
+
+                    if (!savedOk) {
+                        currentStep = "SU_WRITE";
+                        tmp = new File(getCacheDir(), "gl_" + cfg.id + "_" + fName);
+                        writeAllBytes(tmp, fileBytes);
+                        String parentDir = fullDest.substring(0, Math.max(1, fullDest.lastIndexOf('/')));
+                        String ownerUid = getOwnerUidForPath(parentDir);
+
+                        String cmd = "(setenforce 0 2>/dev/null || true); "
+                                + "mkdir -p " + quote(parentDir)
+                                + " && rm -f " + quote(fullDest)
+                                + " && cat " + quote(tmp.getAbsolutePath()) + " > " + quote(fullDest)
+                                + " && chmod 0666 " + quote(fullDest)
+                                + (ownerUid != null && !ownerUid.isEmpty()
+                                ? " && chown " + ownerUid + ":" + ownerUid + " " + quote(fullDest)
+                                : "")
+                                + " && [ -s " + quote(fullDest) + " ]";
+
+                        savedOk = execSu(cmd);
+                        if (!savedOk) {
+                            throw new Exception("Dest=" + fullDest + " | DirectErr=" + directErr + " | su failed");
+                        }
+                    }
+
+                    savePasted(cfg.id, fullDest);
+                    clearPasteDebugError();
+                    mainHandler.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            stateHolder[0] = true;
+                            applySwitchVisual(row, pill, knob, true, true);
+                            VipToastManager.show(FloatingOverlayService.this, brandName, "Saved: " + fName);
+                        }
+                    });
+                } catch (final Exception e) {
+                    final String stepAtFail = currentStep;
+                    final String errDetail = (e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName())
+                            + (fullDestForDbg.isEmpty() ? "" : (" [" + fullDestForDbg + "]"));
+                    mainHandler.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            stateHolder[0] = false;
+                            applySwitchVisual(row, pill, knob, false, true);
+                            showPasteDebugError(stepAtFail, errDetail);
+                        }
+                    });
+                } finally {
+                    if (tmp != null && tmp.exists()) {
+                        //noinspection ResultOfMethodCallIgnored
+                        tmp.delete();
+                    }
+                }
+            }
+        }).start();
+    }
+
+    private void deletePastedFileRoot(final SwitchConfig cfg,
+                                      final LinearLayout row,
+                                      final FrameLayout pill,
+                                      final View knob,
+                                      final boolean[] stateHolder) {
+        final String exactFile = getPasted(cfg.id);
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                boolean ok = true;
+                if (exactFile != null && !exactFile.trim().isEmpty()) {
+                    String target = exactFile.trim();
+                    if (!isRootRequiredPath(target)) {
+                        try {
+                            File f = new File(target);
+                            if (f.exists()) {
+                                //noinspection ResultOfMethodCallIgnored
+                                ok = f.delete();
+                            }
+                        } catch (Exception ignored) {
+                            ok = false;
+                        }
+                    }
+                    if (!ok || isRootRequiredPath(target)) {
+                        ok = deleteExactRootFile(target);
+                    }
+                }
+                if (ok) {
+                    clearPasted(cfg.id);
+                    mainHandler.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            stateHolder[0] = false;
+                            applySwitchVisual(row, pill, knob, false, true);
+                            VipToastManager.show(FloatingOverlayService.this, brandName, "Removed");
+                        }
+                    });
+                } else {
+                    mainHandler.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            stateHolder[0] = true;
+                            applySwitchVisual(row, pill, knob, true, true);
+                            VipToastManager.show(FloatingOverlayService.this, brandName, "Delete Failed");
+                        }
+                    });
+                }
+            }
+        }).start();
+    }
+
+    private boolean deleteExactRootFile(String targetFile) {
+        String cmd = "(setenforce 0 2>/dev/null || true); "
+                + "rm -f " + quote(targetFile) + "; [ ! -e " + quote(targetFile) + " ]";
+        return execSu(cmd);
+    }
+
+    private String getOwnerUidForPath(String path) {
+        String[] suBins = {
+                "/system/bin/su",
+                "/system/xbin/su",
+                "/sbin/su",
+                "/data/adb/magisk/su",
+                "/debug_ramdisk/su",
+                "su"
+        };
+        for (String bin : suBins) {
+            java.lang.Process p = null;
+            try {
+                p = Runtime.getRuntime().exec(new String[]{
+                        bin, "-c", "stat -c '%u' " + quote(path) + " 2>/dev/null"
+                });
+                BufferedReader br = new BufferedReader(new InputStreamReader(p.getInputStream()));
+                String line = br.readLine();
+                p.waitFor();
+                if (line != null && line.trim().matches("\\d+")) {
+                    return line.trim();
+                }
+            } catch (Exception ignored) {
+            } finally {
+                if (p != null) p.destroy();
+            }
+        }
+        return "";
+    }
+
+    private boolean execSu(String cmd) {
+        String[][] attempts = {
+                {"/system/bin/su", "--mount-master", "-c", cmd},
+                {"/data/adb/magisk/su", "--mount-master", "-c", cmd},
+                {"/debug_ramdisk/su", "--mount-master", "-c", cmd},
+                {"su", "--mount-master", "-c", cmd},
+                {"/system/bin/su", "-c", cmd},
+                {"/system/xbin/su", "-c", cmd},
+                {"/sbin/su", "-c", cmd},
+                {"su", "-c", cmd}
+        };
+
+        for (String[] args : attempts) {
+            java.lang.Process p = null;
+            try {
+                p = Runtime.getRuntime().exec(args);
+                BufferedReader err = new BufferedReader(new InputStreamReader(p.getErrorStream()));
+                while (err.readLine() != null) {
+                }
+                int code = p.waitFor();
+                if (code == 0) {
+                    return true;
+                }
+            } catch (Exception ignored) {
+            } finally {
+                if (p != null) p.destroy();
+            }
+        }
+        return false;
+    }
+
+    private void savePasted(String id, String fullPath) {
+        SharedPreferences sp = getSharedPreferences(prefsPasted, MODE_PRIVATE);
+        sp.edit().putString("f_" + id, fullPath).apply();
+    }
+
+    private String getPasted(String id) {
+        SharedPreferences sp = getSharedPreferences(prefsPasted, MODE_PRIVATE);
+        return sp.getString("f_" + id, "");
+    }
+
+    private boolean hasPasted(String id) {
+        String s = getPasted(id);
+        return s != null && !s.trim().isEmpty();
+    }
+
+    private void clearPasted(String id) {
+        SharedPreferences sp = getSharedPreferences(prefsPasted, MODE_PRIVATE);
+        sp.edit().remove("f_" + id).apply();
+    }
+
+    private String extractFileName(String rawUrl, String targetPath) {
+        if (rawUrl != null && !rawUrl.trim().isEmpty()) {
+            String clean = rawUrl.split("\\?")[0];
+            int idx = clean.lastIndexOf('/');
+            if (idx >= 0 && idx < clean.length() - 1) return clean.substring(idx + 1).trim();
+        }
+        if (targetPath != null && !targetPath.trim().isEmpty()) {
+            String clean = targetPath.trim();
+            int idx = clean.lastIndexOf('/');
+            if (idx >= 0 && idx < clean.length() - 1) return clean.substring(idx + 1).trim();
+        }
+        return unlockVault("0E0D1B1CFCD6DFB5", "1527F1FCD828E1", 89, 42);
+    }
+
+    private String quote(String s) {
+        return "'" + s.replace("'", "'\\''") + "'";
+    }
+
+    private String getFirstNonEmpty(DataSnapshot snap, String... keys) {
+        for (String k : keys) {
+            String val = getStr(snap, k);
+            if (!val.isEmpty()) return val;
+        }
+        return "";
+    }
+
+    private String getStr(DataSnapshot snap, String key) {
+        Object v = snap.child(key).getValue();
+        return v != null ? String.valueOf(v).trim() : "";
+    }
+
+    private TextView tvDebugErr;
+
+    private void showPasteDebugError(final String stepTag, final String detailMsg) {
+        final String fullErr = "[" + stepTag + "] " + (detailMsg != null ? detailMsg : "Unknown Error");
+        mainHandler.post(new Runnable() {
+            @Override
+            public void run() {
+                if (tvDebugErr != null) {
+                    tvDebugErr.setText(fullErr);
+                    tvDebugErr.setVisibility(View.VISIBLE);
+                }
+                VipToastManager.show(FloatingOverlayService.this, brandName, fullErr);
+            }
+        });
+    }
+
+    private void clearPasteDebugError() {
+        mainHandler.post(new Runnable() {
+            @Override
+            public void run() {
+                if (tvDebugErr != null) {
+                    tvDebugErr.setText("");
+                    tvDebugErr.setVisibility(View.GONE);
+                }
+            }
+        });
+    }
+
+    private int dp(float v) {
+        return Math.round(v * getResources().getDisplayMetrics().density);
+    }
+
+    @Override
+    public void onDestroy() {
+        hideQuadTapWakeLayer();
+        if (menuSmoothView != null) menuSmoothView.stopAnim();
+        if (pillSmoothView != null) pillSmoothView.stopAnim();
+        if (addedToWindow && rootHolder != null && windowManager != null) {
+            try {
+                windowManager.removeView(rootHolder);
+                addedToWindow = false;
+            } catch (Exception ignored) {
+            }
+        }
+        super.onDestroy();
+    }
+}
