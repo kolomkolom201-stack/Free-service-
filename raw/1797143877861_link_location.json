@@ -1,0 +1,20 @@
+{
+  "esp_enabled": true,
+  "color_mode": "pink_neon",
+  "target_type": ["enemy", "bot"],
+  "display_options": {
+    "box_2d": true,
+    "line_3d": true,
+    "name_tag": false,
+    "health_bar": true,
+    "distance": true
+  },
+  "color_settings": {
+    "primary_color": "#FF69B4", 
+    "secondary_color": "#FF1493",
+    "glow_effect": true,
+    "transparency": 0.85
+  },
+  "priority": "head_lock",
+  "anti_flicker": true
+}
